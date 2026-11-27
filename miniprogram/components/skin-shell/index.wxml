@@ -1,0 +1,1 @@
+<view class="skin-surface" style="{{variables}}"><slot /></view>

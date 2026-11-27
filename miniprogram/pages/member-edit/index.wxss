@@ -1,0 +1,4 @@
+.option-row { min-height: 64rpx; margin: 10rpx 0; }
+.option-row checkbox { margin-right: 4rpx; }
+.notes, .office-fields, .pending-section { margin-top: 20rpx; }
+.btn-danger { color: #99283a; border-color: #e5b3b9; }

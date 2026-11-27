@@ -1,0 +1,7 @@
+node_modules/
+.verify/
+project.private.config.json
+*.local.json
+.env
+.env.*
+npm-debug.log*

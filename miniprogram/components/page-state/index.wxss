@@ -1,0 +1,2 @@
+.error-box { color: #922037; text-align: center; }
+.retry-btn { margin: 6rpx auto 0; }

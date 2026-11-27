@@ -1,0 +1,19 @@
+{
+  "name": "flag-wechat-public",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "旗迹 · 国旗护卫队管理平台微信小程序",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "api": "node server/mini-api.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

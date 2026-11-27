@@ -1,0 +1,41 @@
+<skin-shell>
+<view class="page">
+  <view class="row between page-heading">
+    <text class="title grow">训练请假</text>
+    <navigator wx:if="{{loaded}}" class="btn btn-primary" url="/pages/leave-form/index">申请请假</navigator>
+  </view>
+  <view wx:if="{{loaded}}" class="segments">
+    <button class="segment {{!focus && tab === 'mine' ? 'active' : ''}}" data-tab="mine" bindtap="chooseTab">我的申请</button>
+    <button wx:if="{{canReview}}" class="segment {{!focus && tab === 'review' ? 'active' : ''}}" data-tab="review" bindtap="chooseTab">待我审批</button>
+    <button class="segment {{!focus && tab === 'history' ? 'active' : ''}}" data-tab="history" bindtap="chooseTab">我的历史</button>
+  </view>
+  <page-state loading="{{loading}}" error="{{error}}" empty="{{loaded && !visible.length ? (focus ? '这条申请已不可查看' : '这里暂无请假记录') : ''}}" bind:retry="load" />
+  <view wx:if="{{actionError}}" class="notice error">{{actionError}}</view>
+  <view wx:if="{{loaded}}" class="list">
+    <view wx:for="{{visible}}" wx:key="id" class="card">
+      <view class="row between row-start">
+        <text class="strong grow wrap">{{item.trainingLabel}}</text>
+        <text class="pill {{item.tone}}">{{item.statusLabel}}</text>
+      </view>
+      <text class="meta">{{item.date}} · {{item.typeLabel}}{{item.own ? '' : ' · ' + item.displayName}}</text>
+      <text class="detail">{{item.reason}}</text>
+      <text wx:if="{{item.routingLabel}}" class="meta">{{item.routingLabel}}{{item.reviewers ? ' · ' + item.reviewers : ''}}</text>
+      <text wx:if="{{item.reviewNote}}" class="meta">审批说明 · {{item.reviewNote}}</text>
+      <navigator wx:if="{{item.own && !item.isHistory && item.status === 'PENDING'}}" class="link-btn" url="/pages/notifications/index?sourceType=LEAVE&sourceId={{item.id}}">邮件催办</navigator>
+      <text wx:if="{{item.cancellationLabel}}" class="detail accent">销假 · {{item.cancellationLabel}}{{item.cancellationReviewNote ? ' · ' + item.cancellationReviewNote : ''}}</text>
+      <view wx:if="{{item.canCancelDirectly || item.canRequestCancellation || item.canReview || item.canReviewCancellation}}" class="buttons">
+        <button wx:if="{{item.canCancelDirectly}}" class="btn" data-id="{{item.id}}" data-action="cancel" bindtap="act" disabled="{{saving}}">撤销请假</button>
+        <button wx:if="{{item.canRequestCancellation}}" class="btn" data-id="{{item.id}}" data-action="withdrawal" bindtap="act" disabled="{{saving}}">申请销假</button>
+        <block wx:if="{{item.canReview}}">
+          <button class="btn" data-id="{{item.id}}" data-action="reject" bindtap="act" disabled="{{saving}}">驳回</button>
+          <button class="btn btn-primary" data-id="{{item.id}}" data-action="approve" bindtap="act" disabled="{{saving}}">批准</button>
+        </block>
+        <block wx:if="{{item.canReviewCancellation}}">
+          <button class="btn" data-id="{{item.id}}" data-action="reject-cancel" bindtap="act" disabled="{{saving}}">驳回销假</button>
+          <button class="btn btn-primary" data-id="{{item.id}}" data-action="approve-cancel" bindtap="act" disabled="{{saving}}">批准销假</button>
+        </block>
+      </view>
+    </view>
+  </view>
+</view>
+</skin-shell>

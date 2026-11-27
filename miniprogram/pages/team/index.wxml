@@ -1,0 +1,31 @@
+<skin-shell>
+<view class="page">
+  <view class="page-heading"><text class="title">队伍概况</text><text class="meta">{{semester}}</text></view>
+  <page-state loading="{{loading}}" error="{{error}}" bind:retry="load" />
+  <block wx:if="{{ready}}">
+    <view wx:if="{{squadrons.length}}" class="card">
+      <text class="heading section-top">中队</text>
+      <view wx:for="{{squadrons}}" wx:key="id" class="row between divided">
+        <text class="grow wrap">{{item.name}}</text><text class="muted">{{item.memberCount}} 人</text>
+      </view>
+    </view>
+    <view wx:if="{{squads.length}}" class="card section">
+      <text class="heading section-top">分队</text>
+      <view wx:for="{{squads}}" wx:key="id" class="row between divided">
+        <text class="grow wrap">{{item.name}}</text><text class="muted">{{item.memberCount}} 人</text>
+      </view>
+    </view>
+    <view class="section">
+      <view class="row between section-top"><text class="heading">队员名录</text><text class="muted small">{{visible.length}} 人</text></view>
+      <view class="field"><input class="control" maxlength="80" value="{{search}}" placeholder="搜索姓名、中队或职务" confirm-type="search" bindinput="editSearch" /></view>
+      <view wx:if="{{!visible.length}}" class="card empty">暂无匹配的队员</view>
+      <view wx:else class="list">
+        <view wx:for="{{visible}}" wx:key="key" class="card">
+          <view class="row between"><text class="strong grow wrap">{{item.name}}</text><text class="pill">{{item.identity}}</text></view>
+          <text wx:if="{{item.organization || item.positions}}" class="meta">{{item.organization}}{{item.organization && item.positions ? ' · ' : ''}}{{item.positions}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>
+</skin-shell>

@@ -1,0 +1,53 @@
+<skin-shell>
+<view class="page">
+  <view class="page-heading">
+    <text class="title">{{kind === 'TRAINING' ? '训练考勤' : '任务考勤'}}</text>
+    <text class="meta">按场次核对出勤、请假和异常记录</text>
+  </view>
+  <view class="segments">
+    <button class="segment {{kind === 'TRAINING' ? 'active' : ''}}" data-kind="TRAINING" bindtap="chooseKind">训练</button>
+    <button class="segment {{kind === 'TASK' ? 'active' : ''}}" data-kind="TASK" bindtap="chooseKind">任务</button>
+  </view>
+
+  <view wx:if="{{ready}}" class="row management-sources">
+    <button wx:for="{{sources}}" wx:key="value" class="btn grow {{source === item.value ? 'btn-primary' : ''}}"
+      data-source="{{item.value}}" bindtap="chooseSource" disabled="{{busy}}">{{item.label}}</button>
+  </view>
+  <view wx:if="{{ready}}" class="card filter-card">
+    <button class="filter-toggle" bindtap="toggleFilters"><text>筛选场次</text><text class="muted">{{showFilters ? '收起' : '展开'}} {{from || to || category || scope ? '· 已筛选' : ''}}</text></button>
+    <view wx:if="{{showFilters}}" class="filter-body">
+      <view class="row">
+        <picker class="grow" mode="date" data-field="from" value="{{from}}" bindchange="setDate">
+          <view class="control picker-value"><text>{{fromLabel || '开始日期'}}</text></view>
+        </picker>
+        <picker class="grow" mode="date" data-field="to" value="{{to}}" bindchange="setDate">
+          <view class="control picker-value"><text>{{toLabel || '结束日期'}}</text></view>
+        </picker>
+      </view>
+      <view class="row filter-options">
+        <picker class="grow" range="{{categories}}" value="{{category}}" bindchange="setCategory">
+          <view class="control picker-value"><text>{{categories[category]}}</text><text class="chevron">›</text></view>
+        </picker>
+        <picker wx:if="{{kind === 'TRAINING'}}" class="grow" range="{{scopes}}" value="{{scope}}" bindchange="setScope">
+          <view class="control picker-value"><text class="wrap">{{scopes[scope]}}</text><text class="chevron">›</text></view>
+        </picker>
+      </view>
+      <button class="link-btn filter-reset" bindtap="resetFilters">清除筛选</button>
+    </view>
+  </view>
+
+  <view wx:if="{{filterError}}" class="notice error">{{filterError}}</view>
+  <page-state loading="{{loading}}" error="{{error}}" empty="{{ready && !visible.length && !filterError ? '当前筛选下暂无场次' : ''}}" bind:retry="load" />
+  <view wx:if="{{!loading && !error}}" class="list">
+    <navigator wx:for="{{visible}}" wx:key="id" class="card tappable" url="/pages/session/index?id={{item.id}}&view=managed">
+      <view class="row between row-start"><text class="strong grow wrap">{{item.name}}</text><text class="pill {{item.tone}}">{{item.statusLabel}}</text></view>
+      <text class="meta">{{item.dayLabel}} · {{item.timeLabel}}</text>
+      <view class="row between">
+        <text class="meta grow">{{item.kindLabel}} · {{item.audience}}{{item.semesterName ? ' · ' + item.semesterName : ''}}</text>
+        <text class="chevron">›</text>
+      </view>
+      <text wx:if="{{source === 'cancelled' && item.cancellationReason}}" class="meta">取消原因 · {{item.cancellationReason}}</text>
+    </navigator>
+  </view>
+</view>
+</skin-shell>

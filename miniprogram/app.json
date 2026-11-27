@@ -1,0 +1,74 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/training/index",
+    "pages/assets/index",
+    "pages/account/index",
+    "pages/login/index",
+    "pages/password/index",
+    "pages/inbox/index",
+    "pages/session/index",
+    "pages/leave/index",
+    "pages/leave-form/index",
+    "pages/asset-form/index",
+    "pages/asset-records/index",
+    "pages/profile/index",
+    "pages/registration/index",
+    "pages/team/index",
+    "pages/attendance/index",
+    "pages/attendance-manage/index",
+    "pages/publish/index",
+    "pages/scoring/index",
+    "pages/member-admin/index",
+    "pages/member-edit/index",
+    "pages/notifications/index",
+    "pages/developer/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "旗迹",
+    "navigationBarBackgroundColor": "#fcf7f0",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#fcf7f0",
+    "backgroundTextStyle": "dark",
+    "enablePullDownRefresh": true
+  },
+  "tabBar": {
+    "color": "#696060",
+    "selectedColor": "#b7192e",
+    "backgroundColor": "#fffdf9",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "工作台",
+        "iconPath": "assets/tab-home.png",
+        "selectedIconPath": "assets/tab-home-active.png"
+      },
+      {
+        "pagePath": "pages/training/index",
+        "text": "训练",
+        "iconPath": "assets/tab-training.png",
+        "selectedIconPath": "assets/tab-training-active.png"
+      },
+      {
+        "pagePath": "pages/assets/index",
+        "text": "物资",
+        "iconPath": "assets/tab-assets.png",
+        "selectedIconPath": "assets/tab-assets-active.png"
+      },
+      {
+        "pagePath": "pages/account/index",
+        "text": "我的",
+        "iconPath": "assets/tab-account.png",
+        "selectedIconPath": "assets/tab-account-active.png"
+      }
+    ]
+  },
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

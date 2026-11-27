@@ -1,0 +1,20 @@
+.login { padding-top: 14rpx; }
+.login-cover {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 294rpx;
+  padding: 30rpx 28rpx;
+  overflow: hidden;
+  border-radius: 26rpx;
+  background: var(--flag-cover);
+  color: #fff;
+}
+.cover-brand { position: relative; flex-direction: column; align-items: flex-start; gap: 10rpx; max-width: 58%; }
+.cover-mark { background: rgba(255, 255, 255, .14); color: #fff; }
+.cover-title { display: block; font-size: 51rpx; line-height: 1.12; font-weight: 750; }
+.cover-subtitle { display: block; color: var(--flag-cover-meta); font-size: 23rpx; line-height: 1.4; margin-top: 8rpx; }
+.login-form { padding: 30rpx 4rpx 0; }
+.login-error { margin-bottom: 16rpx; }
+.login-links { margin-top: 12rpx; flex-wrap: wrap; }
+.login-links .link-btn { padding-left: 0; padding-right: 0; font-size: 26rpx; }

@@ -1,0 +1,129 @@
+<skin-shell>
+<view class="page stack">
+  <page-state wx:if="{{!authenticated}}" loading="{{!error}}" error="{{error}}" bind:retry="load" />
+  <block wx:else>
+    <view class="row between">
+      <text class="title">{{history ? '我的发送记录' : '通知与催办'}}</text>
+      <button class="link-btn" bindtap="toggleHistory" disabled="{{busy}}">{{history ? '返回编写' : '发送记录'}}</button>
+    </view>
+    <block wx:if="{{history}}">
+      <view wx:if="{{historyError}}" class="notice error">{{historyError}}</view>
+      <view wx:if="{{historyBusy}}" class="meta">正在读取发送记录…</view>
+      <view wx:elif="{{!records.length && !historyError}}" class="card empty">暂无发送记录</view>
+      <view wx:for="{{records}}" wx:key="id" class="card">
+        <text class="strong wrap">{{item.title}}</text>
+        <text class="meta">{{item.time}} · {{item.total}} 名收件人</text>
+        <text class="detail">已提交 {{item.submitted}}　等待 {{item.queued}}　失败 {{item.failed}}　结果不确定 {{item.uncertain}}</text>
+      </view>
+      <view class="buttons">
+        <button wx:if="{{page > 1}}" class="btn" data-delta="-1" bindtap="changePage" disabled="{{historyBusy}}">上一页</button>
+        <button class="btn" data-delta="0" bindtap="changePage" disabled="{{historyBusy}}">刷新</button>
+        <button wx:if="{{more}}" class="btn" data-delta="1" bindtap="changePage" disabled="{{historyBusy}}">下一页</button>
+      </view>
+    </block>
+    <page-state wx:elif="{{!ready}}" loading="{{!error}}" error="{{error}}" bind:retry="load" />
+    <block wx:else>
+      <view wx:if="{{!kinds.length}}" class="card empty">当前没有可发送的通知或可催办的事项。</view>
+      <view wx:if="{{!mailEnabled}}" class="notice info">邮件服务尚未启用，请联系管理员配置队伍邮箱。</view>
+      <view wx:if="{{actionError || notice}}" id="mail-feedback" class="notice {{actionError ? 'error' : 'info'}}">{{actionError || notice}}</view>
+      <block wx:if="{{kinds.length}}">
+        <view wx:if="{{kinds.length > 1}}" class="segments">
+          <button wx:for="{{kinds}}" wx:key="value" class="segment {{kind === item.value ? 'active' : ''}}"
+            data-kind="{{item.value}}" bindtap="chooseKind" disabled="{{busy}}">{{item.label}}</button>
+        </view>
+        <view wx:if="{{kind !== 'NOTICE'}}" class="card field">
+          <text class="label">{{kind === 'SESSION' ? '训练或任务场次' : '催办事项'}}</text>
+          <picker range="{{sources}}" range-key="label" value="{{sourceIndex}}" bindchange="chooseSource" disabled="{{busy}}">
+            <view class="control picker-value">{{sources[sourceIndex].label}}<text class="chevron">›</text></view>
+          </picker>
+          <text class="meta">{{sources.length === 1 ? '暂无可选事项。' : (kind === 'SESSION' ? '后端按参训名单确定收件人，并排除已请假和无有效邮箱的队员。' : '收件人由当前事项与审批关系确定。')}}</text>
+        </view>
+        <view class="card">
+          <view class="field">
+            <text class="label">邮件模板</text>
+            <view class="row">
+              <picker class="grow" range="{{templates}}" value="{{templateIndex}}" bindchange="chooseTemplate" disabled="{{busy}}">
+                <view class="control picker-value">{{templates[templateIndex]}}<text class="chevron">›</text></view>
+              </picker>
+              <button class="btn" disabled="{{busy || !templateIndex}}" bindtap="applyTemplate">填入</button>
+            </view>
+          </view>
+          <view class="field">
+            <text class="label">{{kind === 'NOTICE' ? '邮件主题' : '邮件主题（选填）'}}</text>
+            <input class="control" value="{{title}}" maxlength="120" placeholder="{{kind === 'NOTICE' ? '填写主题' : '留空使用系统主题'}}"
+              data-field="title" bindinput="changeText" disabled="{{busy}}" />
+          </view>
+          <view class="field">
+            <text class="label">{{kind === 'NOTICE' ? '邮件正文' : '补充说明（选填）'}}</text>
+            <textarea class="control textarea" value="{{body}}" maxlength="4000" data-field="body" bindinput="changeText" disabled="{{busy}}"
+              placeholder="{{kind === 'NOTICE' ? '填写邮件内容' : '系统会自动附上场次或事项信息'}}" />
+          </view>
+          <view class="buttons">
+            <button class="btn" bindtap="manageTemplate" data-action="save" disabled="{{busy || (!title && !body)}}">存为个人模板</button>
+            <button wx:if="{{personalSelected}}" class="link-btn" bindtap="manageTemplate" data-action="delete" disabled="{{busy}}">删除所选模板</button>
+          </view>
+          <view wx:if="{{templateError}}" class="notice error">{{templateError}}
+            <button class="link-btn" bindtap="manageTemplate" data-action="reload" disabled="{{busy}}">重读个人模板</button>
+          </view>
+        </view>
+        <view wx:if="{{kind === 'NOTICE'}}" class="card">
+          <view class="row between"><text class="heading">收件人</text><text class="meta">已选 {{selectedIds.length}} 人</text></view>
+          <view class="field">
+            <input class="control" value="{{search}}" placeholder="搜索队员姓名" bindinput="searchMembers" disabled="{{busy}}" />
+          </view>
+          <picker wx:if="{{groups.length > 1}}" range="{{groups}}" value="{{groupIndex}}" bindchange="chooseGroup" disabled="{{busy}}">
+            <view class="control picker-value">{{groups[groupIndex]}}<text class="chevron">›</text></view>
+          </picker>
+          <view class="buttons">
+            <button class="btn" data-action="all" bindtap="chooseMembers" disabled="{{busy || !matchedCount}}">选中筛选结果（{{matchedCount}}）</button>
+            <button class="link-btn" data-action="clear" bindtap="chooseMembers" disabled="{{busy || !selectedIds.length}}">清空选择</button>
+          </view>
+          <scroll-view wx:if="{{recipients.length}}" class="{{recipients.length > 4 ? 'mail-members' : ''}}" scroll-y>
+            <button wx:for="{{recipients}}" wx:key="id" class="mail-member row between" data-id="{{item.id}}" bindtap="chooseMembers" disabled="{{busy}}"
+              aria-label="{{item.label}} {{item.selected ? '已选' : '未选'}}">
+              <text class="wrap">{{item.label}}</text><text class="{{item.selected ? 'accent' : 'muted'}}">{{item.selected ? '已选' : '选择'}}</text>
+            </button>
+            <button wx:if="{{matchedCount > shown}}" class="link-btn btn-full" bindtap="moreMembers">显示更多队员</button>
+          </scroll-view>
+          <text wx:else class="meta">当前范围内没有匹配且已填写有效邮箱的队员。</text>
+        </view>
+        <view wx:if="{{kind !== 'SESSION'}}" class="card">
+          <text class="label">截止时间（选填，北京时间）</text>
+          <view class="row">
+            <picker class="grow" mode="date" start="{{today}}" value="{{dueDate || today}}" data-field="dueDate" bindchange="setDue" disabled="{{busy}}">
+              <view class="control">{{dueDate || '选择日期'}}</view>
+            </picker>
+            <picker wx:if="{{dueDate}}" mode="time" value="{{dueTime}}" data-field="dueTime" bindchange="setDue" disabled="{{busy}}">
+              <view class="control">{{dueTime}}</view>
+            </picker>
+            <button wx:if="{{dueDate}}" class="link-btn" bindtap="clearDue" disabled="{{busy}}">清除</button>
+          </view>
+        </view>
+        <button class="btn btn-primary btn-full" bindtap="buildPreview" loading="{{busy === 'preview'}}" disabled="{{busy || !mailEnabled || seconds}}">预览邮件与收件人</button>
+        <view wx:if="{{preview}}" id="mail-preview" class="card stack">
+          <view>
+            <text class="label">发送预览</text>
+            <text class="heading wrap">{{preview.emailPreview.subject || preview.title}}</text>
+            <text wx:if="{{from}}" class="meta">发件邮箱 · {{preview.emailPreview.fromAddress || from}}</text>
+            <text wx:if="{{preview.emailPreview.personalizedLinks}}" class="meta">以下为 {{preview.emailPreview.recipientName}} 的预览，办理链接随队员权限生成。</text>
+            <text class="detail" selectable>{{preview.emailPreview.text || preview.body}}</text>
+          </view>
+          <view>
+            <text class="label">预计发送 {{preview.emailCount}} 封</text>
+            <scroll-view class="{{preview.recipients.length > 4 ? 'mail-members' : ''}}" scroll-y>
+              <view wx:for="{{preview.recipients}}" wx:key="id" class="divided">
+                <text>{{item.displayName}}</text><text class="meta">{{item.hasEmail ? item.email : '无有效邮箱，将跳过'}}</text>
+              </view>
+            </scroll-view>
+            <text wx:if="{{preview.sessionSummary}}" class="meta">本场 {{preview.sessionSummary.totalParticipants}} 人，排除已批准请假 {{preview.sessionSummary.approvedLeaveCount}} 人、考勤登记请假 {{preview.sessionSummary.recordedLeaveCount}} 人、无有效邮箱 {{preview.sessionSummary.missingEmailCount}} 人。</text>
+          </view>
+          <view wx:if="{{cooling}}" class="notice info">已在 24 小时内催办过，请于 {{cooling}} 后重新预览。</view>
+          <button class="btn {{seconds ? '' : 'btn-primary'}} btn-full" bindtap="confirmSend" loading="{{busy === 'sending'}}"
+            disabled="{{busy || !mailEnabled || !preview.emailCount || preview.coolingUntil}}">{{seconds ? seconds + ' 秒后发送 · 点击撤销' : '确认发送 ' + preview.emailCount + ' 封邮件'}}</button>
+          <text class="meta">确认后有 3 秒可撤销，倒计时内离开页面也会取消。</text>
+        </view>
+      </block>
+    </block>
+  </block>
+</view>
+</skin-shell>

@@ -1,0 +1,30 @@
+<skin-shell>
+<view class="page with-footer">
+  <page-state wx:if="{{loading || error}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
+  <block wx:if="{{profile}}">
+    <view class="page-heading"><text class="title">个人资料</text><text class="meta">保存后立即生效。</text></view>
+    <view class="stack">
+      <view class="card">
+        <text class="heading wrap">{{profile.displayName}}</text>
+        <text class="meta">账号 · {{profile.username}}</text>
+        <text wx:if="{{profile.studentNo}}" class="meta">学号 · {{profile.studentNo}}</text>
+        <text wx:if="{{profile.gradeLabel}}" class="meta">年级 · {{profile.gradeLabel}}</text>
+      </view>
+      <view wx:for="{{sections}}" wx:key="title" wx:for-item="group" class="card">
+        <text class="heading section-top">{{group.title}}</text>
+        <view wx:for="{{group.items}}" wx:key="key" wx:for-item="field" class="field">
+          <text class="label">{{field.label}}{{field.unit ? '（' + field.unit + '）' : ''}}</text>
+          <picker wx:if="{{field.choices}}" range="{{field.choices}}" value="{{field.selection}}" range-key="label" data-key="{{field.key}}" bindchange="changeChoice" disabled="{{saving}}">
+            <view class="control picker-value"><text>{{field.display || '请选择'}}</text><text class="chevron">›</text></view>
+          </picker>
+          <input wx:else class="control" type="{{field.range ? 'digit' : 'text'}}" maxlength="{{field.max || 8}}" value="{{field.value}}" data-key="{{field.key}}" bindinput="changeText" disabled="{{saving}}" />
+        </view>
+      </view>
+    </view>
+    <view wx:if="{{actionError}}" class="notice error section">{{actionError}}</view>
+    <view class="footer">
+      <button class="btn btn-primary btn-full" disabled="{{loading || saving || !dirty}}" loading="{{saving}}" bindtap="submit">保存资料</button>
+    </view>
+  </block>
+</view>
+</skin-shell>

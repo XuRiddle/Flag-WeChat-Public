@@ -1,0 +1,49 @@
+.upcoming-tasks, .attendance-distribution, .attendance-months { margin: 0 0 24rpx; }
+.attendance-distribution, .attendance-months {
+  --attendance-present: #216f52;
+  --attendance-leave: #bd7b20;
+  --attendance-absent: #ab3043;
+  --attendance-training: var(--flag-accent);
+  --attendance-task: #4b859a;
+}
+.attendance-share-grid { display: flex; align-items: center; gap: 26rpx; margin-top: 20rpx; }
+.attendance-ring {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  width: 178rpx; height: 178rpx; border-radius: 50%;
+  background: var(--flag-segment);
+  background-image: conic-gradient(
+    var(--attendance-present) 0 var(--present-end),
+    var(--attendance-leave) var(--present-end) var(--leave-end),
+    var(--attendance-absent) var(--leave-end) var(--absent-end),
+    var(--flag-segment) var(--absent-end) 100%
+  );
+}
+.attendance-ring-copy {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 140rpx; height: 140rpx; border-radius: 50%; background: var(--flag-surface); text-align: center;
+}
+.attendance-ring-copy .heading { font-size: 43rpx; }
+.share-row + .share-row { margin-top: 13rpx; }
+.share-row .between { flex-wrap: wrap; gap: 4rpx 8rpx; }
+.share-track { height: 8rpx; background: var(--flag-segment); border-radius: 6rpx; overflow: hidden; margin-top: 6rpx; }
+.share-bar { height: 100%; border-radius: 6rpx; }
+.share-bar.present { background: var(--attendance-present); }
+.share-bar.leave { background: var(--attendance-leave); }
+.share-bar.absent { background: var(--attendance-absent); }
+.attendance-key { margin-top: 12rpx; display: flex; flex-wrap: wrap; gap: 16rpx; }
+.attendance-key text::before { content: ''; display: inline-block; width: 13rpx; height: 13rpx; border-radius: 4rpx; margin-right: 7rpx; }
+.attendance-key .training::before { background: var(--attendance-training); }
+.attendance-key .task::before { background: var(--attendance-task); }
+.month-scroll { white-space: nowrap; width: 100%; }
+.month-row { display: inline-flex; align-items: end; min-width: 100%; gap: 12rpx; padding-top: 12rpx; }
+.month-button {
+  display: flex; flex: 1 0 68rpx; flex-direction: column; align-items: center; justify-content: end;
+  min-width: 68rpx; padding: 8rpx 3rpx; border-radius: 10rpx; background: transparent; font-size: 23rpx; line-height: 1.35;
+}
+.month-button.active { background: var(--flag-accent-tint); color: var(--flag-accent-ink); font-weight: 700; }
+.month-plot { display: flex; align-items: end; justify-content: center; width: 100%; height: 138rpx; margin-top: 5rpx; }
+.month-column { display: flex; flex-direction: column; justify-content: end; overflow: hidden; width: 26rpx; border-radius: 6rpx 6rpx 2rpx 2rpx; background: var(--attendance-task); }
+.month-training { background: var(--attendance-training); width: 100%; }
+.month-label { display: block; margin-top: 5rpx; }
+.month-detail { min-height: 54rpx; margin-top: 7rpx; }
+.month-detail .link-btn { min-height: 60rpx; padding: 4rpx 8rpx; }

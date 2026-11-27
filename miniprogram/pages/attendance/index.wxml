@@ -1,0 +1,71 @@
+<skin-shell>
+<view class="page">
+  <view class="page-heading">
+    <text class="title">个人考勤</text>
+    <text wx:if="{{semester}}" class="meta">{{semester}} · 已登记记录</text>
+  </view>
+
+  <block wx:if="{{chart && !error}}">
+    <view class="card attendance-distribution">
+      <text class="heading">考勤分布</text>
+      <view class="attendance-share-grid">
+        <view class="attendance-ring" style="--present-end: {{chart.stops.present}}%; --leave-end: {{chart.stops.leave}}%; --absent-end: {{chart.stops.absent}}%;">
+          <view class="attendance-ring-copy">
+            <text class="heading">{{counts.recorded}}</text><text class="fine muted">已登记场次</text>
+          </view>
+        </view>
+        <view class="grow">
+          <view wx:for="{{chart.distribution}}" wx:key="key" class="share-row">
+            <view class="row between"><text class="small">{{item.label}} {{item.count}} 场</text><text class="small muted">{{item.percentage}}</text></view>
+            <view class="share-track"><view class="share-bar {{item.key}}" style="width: {{item.share}}%;" /></view>
+          </view>
+        </view>
+      </view>
+      <text class="meta">以已登记的训练与任务为分母，迟到和早退计入出勤。</text>
+    </view>
+
+    <view wx:if="{{chart.months.length}}" class="card attendance-months">
+      <text class="heading">每月已登记场次</text>
+      <view class="attendance-key fine muted"><text class="training">训练</text><text class="task">任务</text></view>
+      <scroll-view scroll-x class="month-scroll">
+        <view class="month-row">
+          <button wx:for="{{chart.months}}" wx:key="key" class="month-button {{monthKey === item.key ? 'active' : ''}}" data-month="{{item.key}}" bindtap="chooseMonth"
+            aria-label="{{item.fullLabel}}，训练 {{item.training}} 场，任务 {{item.task}} 场">
+            <text class="strong">{{item.total}}</text>
+            <view class="month-plot"><view class="month-column" style="height: {{item.height}}%;"><view class="month-training" style="height: {{item.trainingShare}}%;" /></view></view>
+            <text class="month-label">{{item.label}}</text><text class="fine muted">{{item.year}}</text>
+          </button>
+        </view>
+      </scroll-view>
+      <view class="row between month-detail">
+        <text class="small muted">{{monthDetail || '点选月份查看当月记录'}}</text>
+        <button wx:if="{{monthKey}}" class="link-btn" bindtap="chooseMonth">清除</button>
+      </view>
+    </view>
+  </block>
+  <view wx:if="{{tasks.length}}" class="list upcoming-tasks">
+    <text class="heading">我的任务安排</text>
+    <view wx:for="{{tasks}}" wx:key="id" class="card">
+      <view class="row between row-start"><text class="grow wrap strong">{{item.name}}</text><text class="pill">{{item.kindLabel}}</text></view>
+      <text class="meta">{{item.dayLabel}} · {{item.timeLabel}}{{item.location ? ' · ' + item.location : ''}}</text>
+      <text wx:if="{{item.taskNotes}}" class="detail">{{item.taskNotes}}</text>
+    </view>
+  </view>
+  <view wx:if="{{counts}}" class="segments">
+    <button class="segment {{filter === 'all' ? 'active' : ''}}" data-filter="all" bindtap="chooseFilter">全部</button>
+    <button class="segment {{filter === 'TRAINING' ? 'active' : ''}}" data-filter="TRAINING" bindtap="chooseFilter">训练</button>
+    <button class="segment {{filter === 'TASK' ? 'active' : ''}}" data-filter="TASK" bindtap="chooseFilter">任务</button>
+  </view>
+
+  <page-state loading="{{loading}}" error="{{error}}" empty="{{counts && !visible.length ? '当前筛选下暂无考勤记录' : ''}}" bind:retry="load" />
+  <view class="list">
+    <view wx:for="{{visible}}" wx:key="sessionId" class="card row between row-start">
+      <view class="grow">
+        <text class="strong wrap">{{item.name}}</text>
+        <text class="meta">{{item.date}} · {{item.kind}}</text>
+      </view>
+      <text class="pill {{item.tone}}">{{item.statusLabel}}</text>
+    </view>
+  </view>
+</view>
+</skin-shell>

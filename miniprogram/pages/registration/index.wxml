@@ -1,0 +1,87 @@
+<skin-shell>
+<view class="page">
+  <view class="page-heading"><text class="title">队员注册</text><text wx:if="{{options.semester}}" class="meta">{{options.semester.name}}</text></view>
+  <view class="segments">
+    <button class="segment {{mode === 'new' ? 'active' : ''}}" data-mode="new" bindtap="changeMode" disabled="{{saving}}">申请注册</button>
+    <button class="segment {{mode !== 'new' ? 'active' : ''}}" data-mode="query" bindtap="changeMode" disabled="{{saving}}">查询／修改</button>
+  </view>
+
+  <block wx:if="{{mode === 'query'}}">
+    <form class="card" bindsubmit="query">
+      <view class="field">
+        <text class="label">学号</text>
+        <input class="control" type="number" maxlength="30" value="{{studentNo}}" data-key="studentNo" bindinput="input" disabled="{{saving}}" />
+      </view>
+      <view class="field">
+        <text class="label">申请密码</text>
+        <input class="control" password maxlength="100" value="{{password}}" data-key="password" bindinput="input" disabled="{{saving}}" />
+      </view>
+      <button class="btn btn-primary btn-full" form-type="submit" loading="{{saving}}" disabled="{{saving}}">查询申请</button>
+    </form>
+    <view wx:if="{{application}}" class="card section">
+      <view class="row between"><text class="strong grow wrap">{{application.displayName}}</text><text class="pill">{{applicationLabel}}</text></view>
+      <text class="meta">{{application.studentNo}} · {{application.college}}</text>
+      <text wx:if="{{application.reviewNote}}" class="detail">审核说明 · {{application.reviewNote}}</text>
+      <text wx:if="{{application.status === 'APPROVED'}}" class="detail">现在可使用学号和密码登录。</text>
+      <button wx:elif="{{password && options.accepting}}" class="btn btn-full section" bindtap="edit">修改资料并重提</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <page-state loading="{{loading}}" error="{{optionsError}}" bind:retry="loadOptions" />
+    <view wx:if="{{options.message}}" class="notice info">{{options.message}}</view>
+    <form wx:if="{{options.accepting}}" class="stack section" bindsubmit="submit">
+      <view class="card">
+        <view class="field">
+          <text class="label">真实姓名</text>
+          <input class="control" maxlength="80" value="{{profile.displayName}}" data-key="displayName" bindinput="input" disabled="{{saving}}" />
+        </view>
+        <view wx:if="{{mode === 'new'}}" class="field">
+          <text class="label">学号</text>
+          <input class="control" type="number" maxlength="30" value="{{studentNo}}" data-key="studentNo" bindinput="input" placeholder="6–30 位数字，通过后用于登录" disabled="{{saving}}" />
+        </view>
+        <view wx:for="{{pickers}}" wx:key="key" class="field">
+          <text class="label">{{item.caption}}</text>
+          <picker range="{{item.choices}}" value="{{item.selection < 0 ? 0 : item.selection}}" range-key="label" data-key="{{item.key}}" bindchange="select" disabled="{{saving || !item.choices.length}}">
+            <view class="control picker-value"><text>{{item.text}}</text><text class="chevron">›</text></view>
+          </picker>
+        </view>
+        <view wx:if="{{roles.length}}" class="field">
+          <text class="label">申报职务（选填）</text>
+          <checkbox-group bindchange="checkRoles">
+            <label wx:for="{{roles}}" wx:key="code" class="row role-choice">
+              <checkbox value="{{item.code}}" checked="{{item.checked}}" color="#b7192e" disabled="{{saving}}" />
+              <text>{{item.label}}</text>
+            </label>
+          </checkbox-group>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="field">
+          <text class="label">{{mode === 'new' ? '设置申请密码' : '设置新密码'}}</text>
+          <input class="control" password maxlength="100" placeholder="{{mode === 'revise' && !application.mustChangePassword ? '选填，至少 8 位' : '至少 8 位'}}" value="{{mode === 'new' ? password : newPassword}}" data-key="{{mode === 'new' ? 'password' : 'newPassword'}}" bindinput="input" disabled="{{saving}}" />
+        </view>
+        <view class="field">
+          <text class="label">手机号（选填）</text>
+          <input class="control" maxlength="30" value="{{profile.phone}}" data-key="phone" bindinput="input" disabled="{{saving}}" />
+        </view>
+        <view class="field">
+          <text class="label">邮箱（选填）</text>
+          <input class="control" maxlength="120" value="{{profile.email}}" data-key="email" bindinput="input" disabled="{{saving}}" />
+        </view>
+        <view class="field">
+          <text class="label">组织说明（选填）</text>
+          <input class="control" maxlength="200" value="{{profile.organizationNote}}" data-key="organizationNote" bindinput="input" disabled="{{saving}}" />
+        </view>
+        <view class="field">
+          <text class="label">补充备注（选填）</text>
+          <textarea class="control textarea" maxlength="500" value="{{profile.notes}}" data-key="notes" bindinput="input" disabled="{{saving}}" />
+        </view>
+      </view>
+      <button class="btn btn-primary btn-full" form-type="submit" loading="{{saving}}" disabled="{{saving}}">{{mode === 'new' ? '提交注册申请' : '重新提交申请'}}</button>
+    </form>
+  </block>
+  <view wx:if="{{error}}" class="notice error section">{{error}}</view>
+</view>
+</skin-shell>

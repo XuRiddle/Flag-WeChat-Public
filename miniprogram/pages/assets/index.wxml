@@ -1,0 +1,43 @@
+<skin-shell>
+<view class="page">
+  <view class="page-heading"><text class="title">物资仓库</text><text class="meta">库存、借用与归还</text></view>
+  <view wx:if="{{ready && !observer}}" class="row asset-actions">
+    <navigator class="btn btn-primary grow" url="/pages/asset-form/index">申请借用</navigator>
+    <navigator class="btn grow" url="/pages/asset-records/index">借还记录</navigator>
+  </view>
+  <navigator wx:if="{{review}}" class="card row between queue-link tappable" url="/pages/asset-records/index?tab=review">
+    <view><text class="strong">物资办理</text><text class="meta">申请审批 · 出入库核对</text></view>
+    <text class="chevron">›</text>
+  </navigator>
+  <view wx:if="{{ready}}" class="field stock-search">
+    <input class="control" type="text" confirm-type="search" maxlength="80" value="{{search}}" placeholder="搜索物资名称或规格" bindinput="search" />
+  </view>
+  <page-state loading="{{loading}}" error="{{error}}" empty="{{ready && !visible.length ? '暂无匹配的物资' : ''}}" bind:retry="load" />
+  <view class="list">
+    <view wx:for="{{visible}}" wx:key="id" class="card stock-card">
+      <view class="row between stock-title tappable" data-id="{{item.id}}" bindtap="toggle">
+        <view class="grow">
+          <text class="strong wrap">{{item.name}}</text>
+          <text class="meta">{{item.usage}}</text>
+        </view>
+        <view class="stock-numbers">
+          <text class="available">{{item.available}}</text><text class="muted fine"> / {{item.total}}</text>
+          <text class="meta fine">可用 / 总数</text>
+        </view>
+        <text wx:if="{{!observer}}" class="chevron">{{expanded === item.id ? '⌃' : '›'}}</text>
+      </view>
+      <view wx:if="{{expanded === item.id}}">
+        <view wx:if="{{!item.variants.length}}" class="empty rule">暂无在用规格</view>
+        <view wx:for="{{item.variants}}" wx:for-item="variant" wx:key="id" class="divided">
+          <view class="row between">
+            <text class="grow wrap">{{variant.label}}</text>
+            <text class="small shrink-none">{{variant.available}} / {{variant.total}}</text>
+          </view>
+          <text wx:for="{{variant.notes}}" wx:key="id" class="meta">{{item.content}}</text>
+          <navigator wx:if="{{variant.borrowable}}" class="link-btn variant-action" url="/pages/asset-form/index?variant={{variant.id}}">申请借用 ›</navigator>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
+</skin-shell>

@@ -1,0 +1,27 @@
+.agenda-actions { margin: 0 0 20rpx; }
+.week-card { padding: 10rpx 10rpx 16rpx; margin-bottom: 20rpx; }
+.week-header { gap: 4rpx; }
+.week-label { font-size: 29rpx; font-weight: 650; color: var(--flag-accent-ink); white-space: nowrap; }
+.week-arrow { min-width: 76rpx; min-height: 76rpx; padding: 0; font-size: 42rpx; }
+.week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4rpx; }
+.calendar-day {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4rpx;
+  min-width: 0; min-height: 105rpx; padding: 8rpx 0; border-radius: 13rpx;
+  color: var(--flag-ink); background: transparent; line-height: 1.2;
+}
+.weekday { font-size: 21rpx; color: var(--flag-muted); }
+.day-number { font-size: 30rpx; font-weight: 650; }
+.calendar-day.is-today { color: var(--flag-accent-ink); background: var(--flag-accent-tint); }
+.calendar-day.active { color: #fff; background: var(--flag-accent); }
+.calendar-day.active .weekday { color: #fff3ec; }
+.day-dot { width: 8rpx; height: 8rpx; border-radius: 100%; }
+.day-dot.has-event { background: var(--flag-accent); }
+.calendar-day.active .day-dot.has-event { background: #fff; }
+.attendance-entry { padding: 18rpx 24rpx; min-height: 80rpx; }
+.mine { margin-bottom: 16rpx; padding-left: 6rpx; min-height: 62rpx; }
+.day-title { display: block; margin: 3rpx 0 10rpx; font-size: 25rpx; color: var(--flag-subtle-ink); font-weight: 650; }
+.agenda-event { border-left: 6rpx solid var(--flag-accent); }
+.agenda-event.is-task { border-left-color: #487785; }
+.kind-pill { background: var(--flag-accent-tint); color: var(--flag-accent-ink); }
+.is-task .kind-pill { background: #e5efef; color: #285767; }
+.event-bottom { margin-top: 8rpx; }

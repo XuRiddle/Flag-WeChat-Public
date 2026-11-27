@@ -1,0 +1,73 @@
+# Import this file inside the public site block in Flag's production Caddyfile.
+# Keep these method-specific routes aligned with server/mini-api.mjs.
+@flagMini path /mini/api /mini/api/*
+handle @flagMini {
+    route {
+        uri strip_prefix /mini
+        header >Cache-Control no-store
+        request_body {
+            max_size 128KiB
+        }
+
+        @flagMiniPatch {
+            method POST
+            header X-HTTP-Method-Override PATCH
+            path_regexp "^/api/(?:auth/password|profile|(?:organization/)?members/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|leaves/(?:[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:review|cancel)|cancellation-requests/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/review)|assets/(?:loan-requests/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:review|dispatch|cancel)|return-requests/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/review))$"
+        }
+        reverse_proxy @flagMiniPatch api:3000 {
+            method PATCH
+            header_up -X-HTTP-Method-Override
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+        }
+
+        @flagMiniBadOverride header X-HTTP-Method-Override *
+        respond @flagMiniBadOverride 405
+
+        @flagMiniTemplateDelete {
+            method DELETE
+            path_regexp "^/api/notifications/templates/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+        }
+        reverse_proxy @flagMiniTemplateDelete api:3000 {
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+        }
+
+        @flagMiniGet {
+            method GET
+            path_regexp "^/api/(?:health|developer/overview|admin/audit-logs|notifications(?:/context|/remindable|/templates)?|auth/me|dashboard|visiting|organization|members|scoring/(?:summary|members/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/events)|participation-statistics(?:/task-assignment)?|profile|registration/options|calendar|training-schedule(?:/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})?|attendance/(?:mine|scheduling-context|task-candidates|sessions(?:/history|/cancelled|/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})?)|leaves(?:/training-options|/routing-context)?|inbox(?:/summary|/history)?|assets(?:/permissions|/loan-requests|/return-requests|/loans)?)$"
+        }
+        reverse_proxy @flagMiniGet api:3000 {
+            header_up -X-HTTP-Method-Override
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+        }
+
+        @flagMiniPost {
+            method POST
+            path_regexp "^/api/(?:auth/login|notifications(?:/preview|/templates)?|members(?:/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:depart|reactivate))?|registration(?:/status|/revise)?|leaves(?:/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/cancellation-request)?|inbox/read(?:-all)?|assets/(?:loan-requests|loans/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:return-requests|return))|attendance/sessions(?:/preview|/batch-preview|/batch)?)$"
+        }
+        reverse_proxy @flagMiniPost api:3000 {
+            header_up -X-HTTP-Method-Override
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+        }
+
+        @flagMiniPut {
+            method PUT
+            path_regexp "^/api/attendance/sessions/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/records$"
+        }
+        reverse_proxy @flagMiniPut api:3000 {
+            header_up -X-HTTP-Method-Override
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+        }
+
+        respond 404
+    }
+}

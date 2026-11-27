@@ -1,0 +1,58 @@
+<skin-shell>
+<view class="page">
+  <page-state wx:if="{{loading || error}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
+  <block wx:elif="{{user}}">
+    <view class="card row identity">
+      <view class="flag-mark avatar" aria-hidden="true" />
+      <view class="grow">
+        <text class="heading wrap">{{user.displayName}}</text>
+        <text class="meta">{{identity}}{{user.orgUnit ? ' · ' + user.orgUnit : ''}}</text>
+      </view>
+    </view>
+
+    <view class="section card skin-card">
+      <text class="heading">界面皮肤</text>
+      <radio-group class="skin-options" bindchange="chooseSkin" aria-label="界面皮肤">
+        <label wx:for="{{skinOptions}}" wx:key="id" class="skin-choice {{skin === item.id ? 'selected' : ''}}">
+          <view class="skin-swatch" style="background-color: {{item.secondary}};" aria-hidden="true">
+            <view style="background-color: {{item.primary}};" />
+          </view>
+          <text class="skin-label">{{item.label}}</text>
+          <radio value="{{item.id}}" checked="{{skin === item.id}}" color="#b7192e" />
+        </label>
+      </radio-group>
+    </view>
+
+    <view class="section card menu">
+      <navigator class="row between menu-link divided tappable" url="/pages/profile/index">
+        <text class="strong">个人资料</text><text class="chevron">›</text>
+      </navigator>
+      <navigator class="row between menu-link divided tappable" url="/pages/password/index">
+        <text class="strong">账号密码</text><text class="chevron">›</text>
+      </navigator>
+      <navigator wx:if="{{canReadTeam}}" class="row between menu-link divided tappable" url="/pages/team/index">
+        <text class="strong">队伍概况</text><text class="chevron">›</text>
+      </navigator>
+      <navigator wx:if="{{canReadScores}}" class="row between menu-link divided tappable" url="/pages/scoring/index">
+        <text class="strong">志愿计分</text><text class="chevron">›</text>
+      </navigator>
+      <navigator wx:if="{{canManageRoster}}" class="row between menu-link divided tappable" url="/pages/member-admin/index">
+        <text class="strong">队员管理</text><text class="chevron">›</text>
+      </navigator>
+      <block wx:if="{{user.role !== 'observer'}}">
+        <navigator wx:if="{{user.systemAccessLevel === 'DEVELOPER'}}" class="row between menu-link divided tappable" url="/pages/developer/index">
+          <text class="strong">开发者中心与操作日志</text><text class="chevron">›</text>
+        </navigator>
+        <navigator class="row between menu-link divided tappable" url="/pages/attendance/index">
+          <text class="strong">个人考勤</text><text class="chevron">›</text>
+        </navigator>
+        <navigator class="row between menu-link divided tappable" url="/pages/inbox/index">
+          <text class="strong">消息待办</text><text class="chevron">›</text>
+        </navigator>
+      </block>
+    </view>
+
+    <button class="btn btn-full section" bindtap="signOut">退出登录</button>
+  </block>
+</view>
+</skin-shell>

@@ -1,0 +1,42 @@
+<skin-shell>
+<view class="page">
+  <view class="page-heading"><text class="title">借还记录</text></view>
+  <view wx:if="{{ready}}" class="segments">
+    <button class="segment {{!focus && tab === 'borrow' ? 'active' : ''}}" data-tab="borrow" bindtap="chooseTab">借用申请</button>
+    <button class="segment {{!focus && tab === 'loans' ? 'active' : ''}}" data-tab="loans" bindtap="chooseTab">借用单</button>
+    <button class="segment {{!focus && tab === 'return' ? 'active' : ''}}" data-tab="return" bindtap="chooseTab">归还申请</button>
+    <button wx:if="{{canWork}}" class="segment {{!focus && tab === 'review' ? 'active' : ''}}" data-tab="review" bindtap="chooseTab">待办理</button>
+  </view>
+
+  <page-state loading="{{loading}}" error="{{error}}" empty="{{ready && !visible.length ? (focus ? '这张单据已不可查看' : '暂无记录') : ''}}" bind:retry="load" />
+  <view wx:if="{{actionError}}" class="notice error">{{actionError}}</view>
+  <view wx:if="{{ready && !loading && !error}}" class="list">
+    <view wx:for="{{visible}}" wx:key="id" class="card">
+      <view class="row between row-start">
+        <text class="strong grow wrap">{{item.title}}</text>
+        <text class="pill {{item.tone}}">{{item.statusLabel}}</text>
+      </view>
+      <text class="meta">{{item.statusDate}}{{item.own ? '' : ' · ' + item.person}}</text>
+      <text wx:if="{{item.dates}}" class="meta">{{item.dates}}</text>
+      <text wx:for="{{item.items}}" wx:for-item="entry" wx:key="variantId" class="detail stock-line">
+        {{entry.categoryName || entry.name}} · {{entry.label}} × {{entry.quantity}}{{item.kind === 'loans' && entry.returnedQuantity ? ' · 已还 ' + entry.returnedQuantity : ''}}
+      </text>
+      <text wx:if="{{item.note}}" class="meta">备注 · {{item.note}}</text>
+      <text wx:if="{{item.reviewNote}}" class="meta">审批说明 · {{item.reviewNote}}</text>
+      <text wx:if="{{item.blocked}}" class="meta accent">当前借用范围已变更，请核对原申请</text>
+      <text wx:if="{{item.activeReturn}}" class="meta accent">已有归还申请办理中</text>
+      <view wx:if="{{item.review || item.dispatch || item.receive || item.cancel || item.request}}" class="buttons">
+        <navigator wx:if="{{item.request}}" class="btn btn-primary btn-full" url="/pages/asset-form/index?mode=return&loanId={{item.id}}">申请归还</navigator>
+        <button wx:if="{{item.cancel}}" class="btn" bindtap="act" data-id="{{item.id}}" data-operation="cancel" disabled="{{saving}}">撤销申请</button>
+        <block wx:if="{{item.review}}">
+          <button class="btn" bindtap="act" data-id="{{item.id}}" data-operation="reject" disabled="{{saving}}">驳回</button>
+          <button class="btn btn-primary" bindtap="act" data-id="{{item.id}}" data-operation="approve" disabled="{{saving || item.blocked}}">批准</button>
+        </block>
+        <button wx:if="{{dispatchId === item.id}}" class="btn" bindtap="cancelDispatch">撤销出库（{{dispatchSeconds}} 秒）</button>
+        <button wx:elif="{{item.dispatch}}" class="btn btn-primary" bindtap="act" data-id="{{item.id}}" data-operation="dispatch" disabled="{{saving}}">确认出库</button>
+        <button wx:if="{{item.receive}}" class="btn btn-primary" bindtap="act" data-id="{{item.id}}" data-operation="receive" disabled="{{saving}}">完好入库</button>
+      </view>
+    </view>
+  </view>
+</view>
+</skin-shell>

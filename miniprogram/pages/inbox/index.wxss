@@ -1,0 +1,4 @@
+.message { padding-bottom: 10rpx; }
+.message-link { padding-left: 0; }
+.message .notice { margin-top: 10rpx; }
+.section-mail { margin-bottom: 20rpx; }

@@ -1,0 +1,112 @@
+<skin-shell>
+<view class="page home">
+  <page-state wx:if="{{!ready || error}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
+  <block wx:elif="{{ready}}">
+    <view class="row between team-header">
+      <view class="row grow">
+        <view class="flag-mark" aria-hidden="true" />
+        <view class="grow">
+          <text class="team-name">国旗护卫队</text>
+          <text class="meta current-semester">{{semester}}</text>
+        </view>
+      </view>
+      <navigator wx:if="{{!observer}}" class="inbox-link" url="/pages/inbox/index">
+        <text>消息</text><text wx:if="{{unread}}" class="unread">{{unread > 99 ? '99+' : unread}}</text>
+      </navigator>
+    </view>
+
+    <view class="hero">
+      <view class="banner-art {{skin}}" aria-hidden="true" />
+      <view class="hero-fade" />
+      <view class="hero-copy">
+        <text class="hero-date">{{date}} · {{role}}</text>
+        <text class="hero-title wrap">{{displayName}}</text>
+        <text class="hero-context">{{observer ? '欢迎参观' : '今日队务'}}</text>
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="row between section-top">
+        <text class="heading">下一场安排</text>
+        <navigator class="link-btn" url="/pages/training/index" open-type="switchTab">全部排期 ›</navigator>
+      </view>
+      <navigator wx:if="{{next}}" class="card row next-card tappable" url="/pages/training/index" open-type="switchTab">
+        <view class="next-clock">
+          <text class="strong">{{next.timeLabel}}</text>
+        </view>
+        <view class="grow">
+          <text class="strong wrap">{{next.name}}</text>
+          <text class="meta">{{next.dayLabel}}{{next.location ? ' · ' + next.location : ''}}</text>
+        </view>
+        <text class="chevron">›</text>
+      </navigator>
+      <view wx:else class="card empty">暂无近期安排</view>
+    </view>
+
+    <block wx:if="{{!observer}}">
+      <view class="section">
+        <view class="row between section-top"><text class="heading">常用入口</text></view>
+        <view class="shortcut-grid">
+          <navigator wx:for="{{shortcuts}}" wx:key="id" class="card row shortcut tappable" url="{{item.url}}" open-type="{{item.openType}}">
+            <view class="shortcut-icon"><image src="/assets/tab-{{item.icon}}-active.png" mode="aspectFit" /></view>
+            <view class="grow">
+              <text class="strong">{{item.title}}</text>
+              <text class="meta">{{item.desc}}</text>
+            </view>
+          </navigator>
+        </view>
+      </view>
+
+      <view wx:if="{{canReadAttendance}}" class="section">
+        <view class="row between section-top"><text class="heading">训练管理</text></view>
+        <view class="shortcut-grid">
+          <navigator wx:if="{{canPublish}}" class="card row shortcut tappable" url="/pages/publish/index?kind=TRAINING">
+            <view class="shortcut-icon"><image src="/assets/tab-training-active.png" mode="aspectFit" /></view>
+            <view class="grow"><text class="strong">新建训练</text><text class="meta">单日或批量</text></view>
+          </navigator>
+          <navigator wx:if="{{canPublish}}" class="card row shortcut tappable" url="/pages/publish/index?kind=TASK">
+            <view class="shortcut-icon"><image src="/assets/tab-training-active.png" mode="aspectFit" /></view>
+            <view class="grow"><text class="strong">新建任务</text><text class="meta">安排人员</text></view>
+          </navigator>
+          <navigator class="card row shortcut tappable" url="/pages/attendance-manage/index?kind=TRAINING">
+            <view class="shortcut-icon"><image src="/assets/tab-attendance-active.png" mode="aspectFit" /></view>
+            <view class="grow"><text class="strong">训练考勤</text><text class="meta">按训练场次</text></view>
+          </navigator>
+          <navigator class="card row shortcut tappable" url="/pages/attendance-manage/index?kind=TASK">
+            <view class="shortcut-icon"><image src="/assets/tab-attendance-active.png" mode="aspectFit" /></view>
+            <view class="grow"><text class="strong">任务考勤</text><text class="meta">按任务场次</text></view>
+          </navigator>
+        </view>
+      </view>
+
+      <view wx:if="{{canReadScores || canManageRoster}}" class="section">
+        <view class="row between section-top"><text class="heading">队务管理</text></view>
+        <view class="shortcut-grid">
+          <navigator wx:if="{{canReadScores}}" class="card row shortcut tappable" url="/pages/scoring/index">
+            <view class="shortcut-icon"><image src="/assets/tab-attendance-active.png" mode="aspectFit" /></view>
+            <view class="grow"><text class="strong">志愿计分</text><text class="meta">流水与统计</text></view>
+          </navigator>
+          <navigator wx:if="{{canManageRoster}}" class="card row shortcut tappable" url="/pages/member-admin/index">
+            <view class="shortcut-icon"><image src="/assets/tab-account-active.png" mode="aspectFit" /></view>
+            <view class="grow"><text class="strong">队员管理</text><text class="meta">资料与退队</text></view>
+          </navigator>
+        </view>
+      </view>
+
+      <view class="section">
+        <view class="row between section-top"><text class="heading">本学期</text></view>
+        <view class="card stats">
+          <navigator class="stat" url="/pages/attendance/index"><text class="stat-value">{{attendance}}</text><text class="muted small">出勤记录</text></navigator>
+          <navigator class="stat" url="/pages/asset-records/index?tab=loans"><text class="stat-value">{{activeLoans}}</text><text class="muted small">未还借用</text></navigator>
+          <navigator class="stat" url="/pages/inbox/index?filter=action"><text class="stat-value">{{pending}}</text><text class="muted small">请假与借用待审</text></navigator>
+        </view>
+      </view>
+    </block>
+
+    <navigator wx:else class="card row between section tappable" url="/pages/team/index">
+      <view><text class="strong">队伍概况</text><text class="meta">名录 · 中队与分队 · {{memberCount}} 人</text></view>
+      <text class="chevron">›</text>
+    </navigator>
+  </block>
+</view>
+</skin-shell>

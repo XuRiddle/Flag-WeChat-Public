@@ -1,0 +1,181 @@
+<skin-shell>
+<view class="page {{ready && !published ? 'publish-page' : ''}}">
+  <page-state wx:if="{{!ready}}" loading="{{busy === 'load'}}" error="{{error}}" bind:retry="load" />
+  <view wx:elif="{{published}}" class="card stack published-card">
+    <text class="heading">发布完成</text>
+    <text class="detail">{{published.message}}</text>
+    <navigator wx:if="{{published.id}}" class="btn btn-primary btn-full"
+      url="/pages/session/index?id={{published.id}}&view=managed">查看场次考勤</navigator>
+    <view class="row">
+      <button class="btn grow" bindtap="startAgain">继续新建</button>
+      <button class="btn grow" bindtap="backToCalendar">返回</button>
+    </view>
+  </view>
+  <block wx:else>
+    <view class="page-heading">
+      <text class="title">{{kind === 'TRAINING' ? '新建训练' : '新建任务'}}</text>
+      <text class="meta">{{semester.name}} · 北京时间</text>
+    </view>
+    <view wx:if="{{kind === 'TRAINING'}}" class="segments">
+      <button class="segment {{batch ? 'active' : ''}}" data-mode="batch" bindtap="toggleMode" disabled="{{busy}}">批量排期</button>
+      <button class="segment {{!batch ? 'active' : ''}}" data-mode="single" bindtap="toggleMode" disabled="{{busy}}">单日训练</button>
+    </view>
+    <view wx:else class="segments">
+      <button class="segment {{form.size === 'LARGE' ? 'active' : ''}}" data-size="LARGE" bindtap="chooseTask" disabled="{{busy}}">大任务</button>
+      <button class="segment {{form.size === 'SMALL' ? 'active' : ''}}" data-size="SMALL" bindtap="chooseTask" disabled="{{busy}}">小任务</button>
+    </view>
+
+    <view class="stack">
+      <view class="card">
+        <view class="field">
+          <text class="label">场次名称</text>
+          <input class="control" maxlength="120" data-field="name" value="{{form.name}}" bindinput="changeText" disabled="{{busy}}" />
+        </view>
+        <view class="field">
+          <text class="label">集合地点</text>
+          <input class="control" maxlength="120" data-field="location" value="{{form.location}}" bindinput="changeText" disabled="{{busy}}" />
+        </view>
+        <view wx:if="{{kind === 'TRAINING'}}" class="field">
+          <text class="label">参训范围</text>
+          <picker range="{{scopes}}" range-key="label" value="{{form.audience}}" bindchange="changeAudience" disabled="{{busy}}">
+            <view class="control picker-value"><text class="grow wrap">{{scopes[form.audience].label}}</text><text class="chevron">›</text></view>
+          </picker>
+          <text wx:if="{{scopes[form.audience].groupId}}" class="meta">备赛小组发布特殊训练。</text>
+        </view>
+
+        <view wx:if="{{batch}}" class="row row-start">
+          <view class="field grow">
+            <text class="label">开始日期</text>
+            <picker mode="date" start="{{semester.startsOn}}" end="{{semester.endsOn}}" value="{{form.startDate}}"
+              data-field="startDate" bindchange="changeDate" disabled="{{busy}}">
+              <view class="control picker-value"><text>{{labels.startDate}}</text></view>
+            </picker>
+          </view>
+          <view class="field grow">
+            <text class="label">结束日期</text>
+            <picker mode="date" start="{{semester.startsOn}}" end="{{semester.endsOn}}" value="{{form.endDate}}"
+              data-field="endDate" bindchange="changeDate" disabled="{{busy}}">
+              <view class="control picker-value"><text>{{labels.endDate}}</text></view>
+            </picker>
+          </view>
+        </view>
+        <view wx:else class="field">
+          <text class="label">场次日期</text>
+          <picker mode="date" start="{{semester.startsOn}}" end="{{semester.endsOn}}" value="{{form.date || semester.startsOn}}"
+            data-field="date" bindchange="changeDate" disabled="{{busy}}">
+            <view class="control picker-value"><text>{{labels.date || '选择日期'}}</text><text class="chevron">›</text></view>
+          </picker>
+          <button wx:if="{{kind === 'TASK' && suggestedDate && suggestedDate !== form.date}}" class="link-btn suggested"
+            bindtap="useSuggestedDate" disabled="{{busy}}">采用建议日期 · {{suggestedLabel}}</button>
+        </view>
+
+        <block wx:if="{{!batch}}">
+          <view wx:if="{{kind === 'TRAINING'}}" class="field">
+            <text class="label">训练类型</text>
+            <picker range="{{periods}}" range-key="label" value="{{periodIndex}}" bindchange="changePeriod" disabled="{{busy}}">
+              <view class="control picker-value"><text>{{periods[periodIndex].label}}</text><text class="chevron">›</text></view>
+            </picker>
+          </view>
+          <view class="row row-start">
+            <view class="field grow">
+              <text class="label">集合时间</text>
+              <picker mode="time" value="{{form.scheduledTime || '18:00'}}" data-field="scheduledTime" bindchange="changeTime" disabled="{{busy}}">
+                <view class="control picker-value"><text>{{form.scheduledTime || '选择时间'}}</text></view>
+              </picker>
+            </view>
+            <view class="field grow">
+              <text class="label">结束{{kind === 'TASK' ? '（选填）' : '时间'}}</text>
+              <picker mode="time" value="{{form.endTime || '19:00'}}" data-field="endTime" bindchange="changeTime" disabled="{{busy}}">
+                <view class="control picker-value"><text>{{form.endTime || '选择时间'}}</text></view>
+              </picker>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <view wx:if="{{batch}}" class="card">
+        <text class="heading">按星期排期</text>
+        <checkbox-group class="weekdays" bindchange="chooseWeekdays">
+          <label wx:for="{{planRows}}" wx:key="weekday" class="weekday-choice">
+            <checkbox value="{{item.weekday}}" checked="{{item.selected}}" color="#b7192e" disabled="{{busy}}" /><text>{{item.label}}</text>
+          </label>
+        </checkbox-group>
+        <block wx:for="{{planRows}}" wx:for-item="plan" wx:key="weekday">
+          <view wx:if="{{plan.selected}}" class="plan-row">
+            <view class="row between plan-header">
+              <text class="strong">{{plan.label}}</text>
+              <picker range="{{periods}}" range-key="label" value="{{plan.periodIndex}}" data-weekday="{{plan.weekday}}" bindchange="changePeriod" disabled="{{busy}}">
+                <view class="plan-period">{{periods[plan.periodIndex].label}} <text class="chevron">›</text></view>
+              </picker>
+            </view>
+            <view class="row">
+              <picker class="grow" mode="time" value="{{plan.scheduledTime || '18:00'}}" data-field="scheduledTime" data-weekday="{{plan.weekday}}"
+                bindchange="changeTime" disabled="{{busy}}"><view class="control picker-value">{{plan.scheduledTime || '集合时间'}}</view></picker>
+              <picker class="grow" mode="time" value="{{plan.endTime || '19:00'}}" data-field="endTime" data-weekday="{{plan.weekday}}"
+                bindchange="changeTime" disabled="{{busy}}"><view class="control picker-value">{{plan.endTime || '结束时间'}}</view></picker>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <view wx:if="{{kind === 'TASK'}}" class="card">
+        <view class="row between section-top"><text class="heading">出任务名单</text><text class="pill">已选 {{selectedCount}} 人</text></view>
+        <view class="field"><input class="control" value="{{search}}" bindinput="searchMembers" placeholder="搜索姓名、账号或组别" disabled="{{busy}}" /></view>
+        <scroll-view wx:if="{{shownCandidates.length}}" class="candidate-list" scroll-y>
+          <button wx:for="{{shownCandidates}}" wx:key="id" class="candidate row between {{item.selected ? 'selected' : ''}}"
+            data-id="{{item.id}}" bindtap="chooseCandidate" disabled="{{busy}}" aria-label="{{item.displayName}}{{item.selected ? '，已选' : '，未选'}}">
+            <view class="grow"><text class="strong">{{item.displayName}}</text><text class="meta">{{item.group}}</text></view>
+            <text class="selection-mark">{{item.selected ? '✓' : '＋'}}</text>
+          </button>
+        </scroll-view>
+        <view wx:else class="empty">{{candidates.length ? '没有匹配的队员' : '暂无可选队员'}}</view>
+        <view class="field task-notes">
+          <text class="label">任务说明（选填）</text>
+          <textarea class="control textarea" maxlength="1000" data-field="notes" value="{{form.notes}}" bindinput="changeText" disabled="{{busy}}" />
+        </view>
+      </view>
+
+      <view wx:if="{{hasPreview}}" id="publication-preview" class="card">
+        <text class="heading">发布预览</text>
+        <text class="detail">可发布 {{createCount}} 场{{skippedCount ? ' · 冲突或重复 ' + skippedCount + ' 场' : ''}}</text>
+        <view wx:for="{{previewRows}}" wx:key="id" class="plan-row">
+          <view class="row between row-start">
+            <text class="strong grow">{{item.date}}</text>
+            <text class="pill {{item.conflict ? 'warn' : 'ok'}}">{{item.conflict ? (batch ? '跳过' : '有冲突') : '可发布'}}</text>
+          </view>
+          <text class="meta">{{item.kind}} · {{item.time || '待定'}}</text>
+          <text class="meta">参加 {{item.selectedCount}} 人{{item.excludedCount ? ' · 排除 ' + item.excludedCount + ' 人' : ''}}</text>
+          <text wx:if="{{item.transfers || item.transferLeaves}}" class="detail accent">将调整其他场次 {{item.transfers}} 人，转接请假 {{item.transferLeaves}} 条</text>
+          <text wx:if="{{item.existing}}" class="detail accent">已有场次 · {{item.existing}}</text>
+          <text wx:if="{{item.messages}}" class="meta">{{item.messages}}</text>
+          <button wx:if="{{item.hasRoster}}" class="link-btn roster-link" data-id="{{item.id}}" bindtap="expandRoster">
+            {{expandedPreview === item.id ? '收起名单' : '核对名单'}}
+          </button>
+          <view wx:if="{{expandedPreview === item.id}}" class="roster-preview">
+            <view wx:for="{{previewMembers}}" wx:for-item="member" wx:key="id" class="divided row between">
+              <view class="grow"><text>{{member.displayName}}</text><text wx:if="{{member.reason}}" class="meta">{{member.reason}}</text></view>
+              <text class="pill {{member.selected ? 'ok' : ''}}">{{member.selected ? '参加' : '未列入'}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{actionError}}" id="publication-error" class="notice error">{{actionError}}</view>
+    </view>
+
+    <view class="footer publish-footer">
+      <block wx:if="{{hasPreview && createCount}}">
+        <checkbox-group bindchange="confirm">
+          <label class="row publish-confirm">
+            <checkbox value="checked" checked="{{confirmed}}" color="#b7192e" disabled="{{busy}}" />
+            <text>已核对场次、名单和受影响记录</text>
+          </label>
+        </checkbox-group>
+        <button class="btn btn-primary btn-full" bindtap="publish" loading="{{busy === 'publish'}}"
+          disabled="{{busy || !confirmed}}">发布 {{createCount}} 场</button>
+      </block>
+      <button wx:else class="btn btn-primary btn-full" bindtap="preview" loading="{{busy === 'preview'}}"
+        disabled="{{busy}}">{{hasPreview ? '重新预览' : '预览场次和名单'}}</button>
+    </view>
+  </block>
+</view>
+</skin-shell>

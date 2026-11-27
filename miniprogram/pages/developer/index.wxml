@@ -1,0 +1,42 @@
+<skin-shell>
+  <view class="page">
+    <view class="page-heading"><text class="title">开发者中心</text></view>
+    <view wx:if="{{allowed}}" class="segments">
+      <button class="segment {{tab === 'overview' ? 'active' : ''}}" data-tab="overview" bindtap="chooseTab">平台概况</button>
+      <button class="segment {{tab === 'logs' ? 'active' : ''}}" data-tab="logs" bindtap="chooseTab">操作日志</button>
+    </view>
+    <view wx:if="{{allowed && tab === 'logs'}}" class="row field">
+      <input class="control grow" aria-label="搜索操作日志" placeholder="搜索操作人、账号或摘要" value="{{search}}" bindinput="editSearch" confirm-type="search" bindconfirm="searchLogs" />
+      <button class="btn" bindtap="searchLogs">查找</button>
+    </view>
+    <page-state loading="{{loading}}" error="{{error}}" empty="{{allowed && tab === 'logs' && !logs.length ? '没有符合条件的日志' : ''}}" bind:retry="load" />
+    <block wx:if="{{allowed && !loading && !error}}">
+      <view wx:if="{{tab === 'overview' && overview}}" class="list">
+        <view class="card">
+          <view class="row between"><text class="heading">服务状态</text><text class="pill {{overview.status === 'ok' ? 'ok' : 'warn'}}">{{overview.status === 'ok' ? '正常' : overview.status}}</text></view>
+          <text class="detail">{{overview.service}}</text><text class="meta">核对时间 · {{updated}}</text>
+        </view>
+        <view class="card">
+          <text class="heading">{{overview.semester ? overview.semester.name : '暂无活动学期'}}</text>
+          <text class="detail">待执行训练与任务 · {{overview.upcomingSessions}} 场</text>
+          <text class="meta">当前账号队务权限 · {{overview.capabilityCount}} 项</text>
+        </view>
+        <view class="card">
+          <text class="heading">数据库迁移</text><text class="detail">已应用 {{overview.migrations.count}} 项</text>
+          <text wx:if="{{overview.migrations.latest}}" class="meta wrap">{{overview.migrations.latest}}</text>
+        </view>
+      </view>
+      <view wx:elif="{{tab === 'logs' && logs.length}}" class="list">
+        <text class="meta">共 {{total}} 条 · 第 {{page}} / {{pages}} 页</text>
+        <view wx:for="{{logs}}" wx:key="id" class="card">
+          <text class="strong wrap">{{item.action}}</text><text class="meta">{{item.time}} · {{item.actor}}</text>
+          <text class="meta">对象 · {{item.entity}}</text><text wx:if="{{item.summary}}" class="detail wrap">{{item.summary}}</text>
+        </view>
+        <view wx:if="{{pages > 1}}" class="buttons">
+          <button class="btn" disabled="{{page <= 1}}" data-step="-1" bindtap="turnPage">上一页</button>
+          <button class="btn" disabled="{{page >= pages}}" data-step="1" bindtap="turnPage">下一页</button>
+        </view>
+      </view>
+    </block>
+  </view>
+</skin-shell>

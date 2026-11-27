@@ -1,0 +1,28 @@
+<skin-shell>
+<view class="page">
+  <page-state wx:if="{{!ready}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
+  <form wx:else class="stack" bindsubmit="submit">
+    <view class="page-heading">
+      <text class="title">修改密码</text>
+      <text class="meta">{{required ? '首次登录须更新初始密码。' : '修改后，其他设备上的旧登录将失效。'}}</text>
+    </view>
+    <view class="card">
+      <view class="field">
+        <text class="label">当前密码</text>
+        <input class="control" password maxlength="100" value="{{current}}" data-field="current" bindinput="input" disabled="{{saving}}" />
+      </view>
+      <view class="field">
+        <text class="label">新密码</text>
+        <input class="control" password placeholder="至少 8 位" maxlength="100" value="{{next}}" data-field="next" bindinput="input" disabled="{{saving}}" />
+      </view>
+      <view class="field">
+        <text class="label">确认新密码</text>
+        <input class="control" password maxlength="100" value="{{confirm}}" data-field="confirm" bindinput="input" disabled="{{saving}}" />
+      </view>
+    </view>
+    <view wx:if="{{error}}" class="notice error">{{error}}</view>
+    <button class="btn btn-primary btn-full" form-type="submit" loading="{{saving}}" disabled="{{saving}}">保存密码</button>
+    <button wx:if="{{required}}" class="link-btn quiet" bindtap="logout" disabled="{{saving}}">退出登录</button>
+  </form>
+</view>
+</skin-shell>

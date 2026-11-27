@@ -1,0 +1,4 @@
+.filters { display: flex; flex-direction: column; gap: 14rpx; }
+.filters .segment { padding-left: 4rpx; padding-right: 4rpx; font-size: 24rpx; }
+.member-link { padding: 20rpx 0; }
+.page-heading .btn { display: flex; align-items: center; }

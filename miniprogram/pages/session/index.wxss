@@ -1,0 +1,8 @@
+.roster-trigger { min-height: 86rpx; }
+.roster-edit { margin-top: 12rpx; padding-bottom: 8rpx; }
+.roster-status { white-space: normal; text-align: right; max-width: 36%; }
+.note-input { height: 138rpx; min-height: 138rpx; margin-top: 12rpx; }
+.evaluation-note { margin-bottom: 14rpx; }
+.roster-categories { margin-bottom: 12rpx; }
+.confirmation { min-height: 66rpx; font-size: 26rpx; }
+.with-roster-footer { padding-bottom: calc(240rpx + env(safe-area-inset-bottom)); }

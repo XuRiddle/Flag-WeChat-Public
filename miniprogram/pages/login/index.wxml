@@ -1,0 +1,35 @@
+<skin-shell>
+<view class="page login">
+  <view class="login-cover">
+    <view class="banner-art {{skin}}" aria-hidden="true" />
+    <view class="row cover-brand">
+      <view class="flag-mark cover-mark" aria-hidden="true" />
+      <view class="grow">
+        <text class="cover-title">旗迹</text>
+        <text class="cover-subtitle">国旗护卫队</text>
+      </view>
+    </view>
+  </view>
+
+  <form class="login-form" bindsubmit="submit">
+    <view class="page-heading">
+      <text class="title">队员登录</text>
+      <text class="meta">使用现有队员账号登录。</text>
+    </view>
+    <view class="field">
+      <label class="label" for="username">账号</label>
+      <input id="username" class="control" placeholder="请输入队员账号" maxlength="50" value="{{username}}" bindinput="usernameInput" confirm-type="next" disabled="{{saving}}" />
+    </view>
+    <view class="field">
+      <label class="label" for="password">密码</label>
+      <input id="password" class="control" password placeholder="请输入密码" maxlength="100" value="{{password}}" bindinput="passwordInput" confirm-type="go" bindconfirm="submit" disabled="{{saving}}" />
+    </view>
+    <view wx:if="{{error}}" class="notice error login-error" aria-live="polite">{{error}}</view>
+    <button class="btn btn-primary btn-full" form-type="submit" loading="{{saving}}" disabled="{{saving}}">进入旗迹</button>
+    <view class="row between login-links">
+      <navigator class="link-btn" url="/pages/registration/index">新队员申请注册</navigator>
+      <navigator class="link-btn" url="/pages/registration/index?mode=query">查询／修改申请</navigator>
+    </view>
+  </form>
+</view>
+</skin-shell>

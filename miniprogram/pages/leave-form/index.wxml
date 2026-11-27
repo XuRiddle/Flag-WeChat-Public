@@ -1,0 +1,35 @@
+<skin-shell>
+<view class="page with-footer">
+  <page-state wx:if="{{!ready}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
+  <block wx:else>
+    <view class="page-heading"><text class="title">申请请假</text></view>
+    <view wx:if="{{!options.length}}" class="card empty">暂无可申请请假的训练场次</view>
+    <view wx:else class="card">
+      <view class="field">
+        <text class="label">训练场次</text>
+        <picker mode="selector" range="{{optionLabels}}" value="{{selection + 1}}" bindchange="chooseTraining" disabled="{{saving}}">
+          <view class="control picker-value"><text class="grow wrap">{{selection < 0 ? '请选择训练场次' : options[selection].optionLabel}}</text><text class="chevron">›</text></view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="label">请假类型</text>
+        <picker mode="selector" range="{{typeLabels}}" value="{{typeIndex + 1}}" bindchange="chooseType" disabled="{{saving}}">
+          <view class="control picker-value"><text>{{typeLabels[typeIndex + 1]}}</text><text class="chevron">›</text></view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="label">请假原因</text>
+        <textarea class="control textarea" maxlength="500" placeholder="请填写无法参加的原因" value="{{reason}}" bindinput="onReason" disabled="{{saving}}" />
+      </view>
+    </view>
+    <view wx:if="{{checking || blocking || routingLabel}}" class="notice {{blocking ? '' : 'info'}} section">
+      {{checking ? '正在确认审批人…' : blocking || routingLabel}}
+    </view>
+    <view wx:if="{{error}}" class="notice error section">{{error}}</view>
+    <button wx:if="{{routingFailed}}" class="link-btn" bindtap="retryRouting">重试读取审批路径</button>
+    <view wx:if="{{options.length}}" class="footer">
+      <button class="btn btn-primary btn-full" disabled="{{saving || checking || routingFailed || blocking || selection < 0}}" loading="{{saving}}" bindtap="submit">提交请假</button>
+    </view>
+  </block>
+</view>
+</skin-shell>

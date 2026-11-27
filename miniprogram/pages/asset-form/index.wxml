@@ -1,0 +1,56 @@
+<skin-shell>
+<view class="page with-footer">
+  <page-state wx:if="{{!ready}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
+  <block wx:else>
+    <view class="page-heading">
+      <text class="title">{{mode === 'return' ? '申请归还' : '申请借用'}}</text>
+      <text class="meta">提交后由后勤组办理。</text>
+    </view>
+    <view wx:if="{{!choices.length}}" class="card empty">{{mode === 'return' ? '暂无可归还的物资' : '暂无符合借用条件的在库物资'}}</view>
+    <view wx:else class="stack">
+      <view class="card">
+        <view class="row between">
+          <text class="heading">物资清单</text>
+          <picker range="{{choiceLabels}}" value="{{0}}" bindchange="choose" disabled="{{saving}}">
+            <view class="link-btn">＋ 添加规格</view>
+          </picker>
+        </view>
+        <text wx:if="{{!drafts.length}}" class="meta">选择规格后可填写数量。</text>
+        <view wx:for="{{drafts}}" wx:key="id" class="divided">
+          <view class="row between row-start">
+            <view class="grow">
+              <text class="strong wrap">{{item.kind}} · {{item.label}}</text>
+              <text class="meta">{{item.grouped ? '本类别需一次归还' : '最多 ' + item.max + ' 件'}}</text>
+            </view>
+            <button class="link-btn" data-id="{{item.id}}" bindtap="remove" disabled="{{saving}}">移除</button>
+          </view>
+          <input class="control" type="number" maxlength="6" aria-label="数量" value="{{item.quantity}}" data-id="{{item.id}}" bindinput="quantity" disabled="{{saving || item.grouped}}" />
+        </view>
+      </view>
+      <view wx:if="{{mode === 'borrow'}}" class="card">
+        <view class="field">
+          <text class="label">借用用途</text>
+          <textarea class="control textarea" maxlength="200" value="{{purpose}}" placeholder="如训练、执勤或活动" bindinput="purpose" disabled="{{saving}}" />
+        </view>
+        <view class="row between">
+          <text class="strong">设置归还日期</text>
+          <switch checked="{{due}}" color="#b7192e" bindchange="dueToggle" disabled="{{saving}}" />
+        </view>
+        <picker wx:if="{{due}}" mode="date" value="{{dueAt}}" start="{{today}}" bindchange="pickDue" disabled="{{saving}}">
+          <view class="control picker-value"><text>{{dueAt}}</text><text class="chevron">›</text></view>
+        </picker>
+      </view>
+      <view wx:else class="card">
+        <text class="label">归还备注（选填）</text>
+        <textarea class="control textarea" maxlength="500" value="{{note}}" bindinput="note" disabled="{{saving}}" />
+      </view>
+      <view wx:if="{{error}}" class="notice error">{{error}}</view>
+      <view class="footer">
+        <button class="btn btn-primary btn-full" loading="{{saving}}" disabled="{{saving || !drafts.length}}" bindtap="submit">
+          {{mode === 'return' ? '提交归还申请' : '提交借用申请'}}
+        </button>
+      </view>
+    </view>
+  </block>
+</view>
+</skin-shell>

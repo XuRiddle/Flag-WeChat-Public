@@ -1,0 +1,31 @@
+{
+  "description": "旗迹 · 国旗护卫队管理平台",
+  "projectname": "Flag-WeChat-Public",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "srcMiniprogramRoot": "miniprogram/",
+  "libVersion": "2.32.3",
+  "setting": {
+    "useCompilerPlugins": [
+      "typescript"
+    ],
+    "urlCheck": true,
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "ignoreUploadUnusedFiles": true,
+    "uploadWithSourceMap": false
+  },
+  "condition": {},
+  "packOptions": {
+    "ignore": [],
+    "include": [{ "type": "suffix", "value": ".png" }]
+  },
+  "editorSetting": {
+    "tabIndent": "insertSpaces",
+    "tabSize": 2
+  }
+}

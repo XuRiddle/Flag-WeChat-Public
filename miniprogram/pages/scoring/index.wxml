@@ -1,0 +1,146 @@
+<skin-shell>
+<view class="page">
+  <block wx:if="{{selected}}">
+    <button class="link-btn return-link" bindtap="closeScore">‹ 返回计分名单</button>
+    <view class="stack">
+      <view class="card">
+        <text class="heading wrap">{{selected.displayName}}</text>
+        <text class="meta">{{selected.identity}}{{selected.orgUnit ? ' · ' + selected.orgUnit : ''}} · {{semesterName}}</text>
+        <view class="metrics">
+          <view><text class="metric-number">{{selected.score}}</text><text class="meta">当前积分</text></view>
+          <view><text class="metric-number">{{selected.volunteerHours}}</text><text class="meta">志愿时长（小时）</text></view>
+        </view>
+        <text wx:if="{{selected.pending}}" class="meta">待入账 · 预加 {{selected.pendingAddition}} / 预扣 {{selected.pendingDeduction}}</text>
+        <text class="meta">已入账 · 加分 {{selected.addition}} / 扣分 {{selected.deduction}}</text>
+        <text class="meta">基础分 {{selected.baseScore}} · 基础时长 {{selected.baseHours}} 小时</text>
+        <text class="meta">书院 {{selected.college || '未登记'}} × {{selected.collegeMultiplier}} · 身份系数 × {{selected.identityCoefficient}}</text>
+        <text wx:if="{{selected.fixedHours}}" class="meta">按固定比例发放</text>
+      </view>
+      <view>
+        <text class="heading section-top">计分流水</text>
+        <view class="segments">
+          <button wx:for="{{eventFilters}}" wx:key="value" class="segment {{eventFilter === item.value ? 'active' : ''}}"
+            data-value="{{item.value}}" bindtap="chooseEventFilter">{{item.label}}</button>
+        </view>
+      </view>
+      <page-state wx:if="{{eventLoading || eventError}}" loading="{{eventLoading}}" error="{{eventError}}" bind:retry="loadEvents" />
+      <view wx:elif="{{!eventRows.length}}" class="card empty">没有符合筛选条件的流水</view>
+      <view wx:else class="card">
+        <view wx:for="{{eventRows}}" wx:key="id" class="divided">
+          <view class="row between row-start">
+            <text class="strong grow wrap">{{item.description || '计分记录'}}</text>
+            <text class="strong accent shrink-none">{{item.points > 0 ? '+' : ''}}{{item.points}} 分</text>
+          </view>
+          <view class="row between event-meta">
+            <text class="muted small grow">{{item.date}}{{item.createdByName ? ' · ' + item.createdByName : ''}}</text>
+            <text class="pill {{item.tone}}">{{item.label}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="page-heading">
+      <text class="title">志愿计分</text>
+      <text wx:if="{{tab}}" class="meta">{{tab === 'score' ? scoreScope : reportScope}}{{semesterName ? ' · ' + semesterName : ''}}</text>
+    </view>
+    <view wx:if="{{tab}}" class="stack">
+      <view class="segments">
+        <button wx:for="{{tabs}}" wx:key="value" class="segment {{tab === item.value ? 'active' : ''}}"
+          data-value="{{item.value}}" bindtap="chooseTab">{{item.label}}</button>
+      </view>
+      <view wx:if="{{tab === 'score' && scores.length && !loading}}" class="card metrics score-overview">
+        <view><text class="metric-number">{{averageScore}}</text><text class="meta">范围内平均分 · {{scores.length}} 人</text></view>
+        <view><text class="metric-number">{{totalHours}}</text><text class="meta">预计总时长（小时）</text></view>
+      </view>
+      <view class="card filter-card">
+        <input class="control" type="text" maxlength="60" value="{{search}}" placeholder="搜索姓名、账号或组别" bindinput="search" confirm-type="search" />
+        <view class="chips">
+          <button wx:for="{{memberCategories}}" wx:key="value" size="mini" class="chip {{category === index ? 'active' : ''}}"
+            data-index="{{index}}" bindtap="chooseCategory">{{item.label}}</button>
+        </view>
+        <view class="filter-grid">
+          <picker wx:if="{{tab !== 'score' && semesters.length}}" range="{{semesters}}" range-key="name" value="{{semesterIndex}}" disabled="{{loading}}" bindchange="chooseSemester">
+            <view class="control picker-value"><text>{{semesters[semesterIndex].name}}</text><text class="chevron">›</text></view>
+          </picker>
+          <picker range="{{sorts}}" value="{{sort}}" bindchange="chooseSort">
+            <view class="control picker-value"><text>{{sorts[sort]}}</text><text class="chevron">›</text></view>
+          </picker>
+          <picker wx:if="{{tab === 'assignment'}}" range="{{periods}}" range-key="label" value="{{period}}" bindchange="choosePeriod">
+            <view class="control picker-value"><text>{{periods[period].label}}</text><text class="chevron">›</text></view>
+          </picker>
+          <picker wx:if="{{tab === 'assignment'}}" range="{{taskSizes}}" range-key="label" value="{{size}}" bindchange="chooseSize">
+            <view class="control picker-value"><text>{{taskSizes[size].label}}</text><text class="chevron">›</text></view>
+          </picker>
+        </view>
+        <view wx:if="{{tab === 'assignment' && activeSemester}}" class="row between candidate"><text class="small strong">仅看参与任务安排的队员</text>
+          <switch checked="{{candidatesOnly}}" bindchange="toggleCandidates" /></view>
+        <view class="row between results">
+          <text class="muted small">名单 · {{tab === 'score' ? scoreRows.length : tab === 'statistics' ? statisticsRows.length : assignmentRows.length}} 人</text>
+          <button wx:if="{{search || category || sort || period || size || !candidatesOnly}}" class="link-btn" bindtap="resetFilters">清除筛选</button>
+        </view>
+      </view>
+    </view>
+    <view class="results-block">
+      <page-state wx:if="{{loading || error}}" loading="{{loading}}" error="{{error}}" bind:retry="retry" />
+      <block wx:elif="{{tab === 'score'}}">
+        <view wx:if="{{!scoreRows.length}}" class="card empty">暂无符合筛选条件的计分</view>
+        <view wx:else class="card">
+          <button wx:for="{{scoreRows}}" wx:key="id" class="score-row divided row between tappable" data-id="{{item.id}}" bindtap="openScore">
+            <view class="grow">
+              <text class="strong wrap">{{item.displayName}}</text>
+              <text class="meta">{{item.identity}}{{item.orgUnit ? ' · ' + item.orgUnit : ''}}</text>
+              <text wx:if="{{item.pending}}" class="meta">预加 {{item.pendingAddition}} / 预扣 {{item.pendingDeduction}}</text>
+            </view>
+            <view class="score-value"><text class="strong accent">{{item.score}} 分</text><text class="meta">{{item.volunteerHours}} 小时</text></view>
+            <text class="chevron">›</text>
+          </button>
+        </view>
+      </block>
+      <block wx:elif="{{tab === 'statistics'}}">
+        <view wx:if="{{!statisticsRows.length}}" class="card empty">暂无符合筛选条件的统计</view>
+        <view wx:else class="list">
+          <view wx:for="{{statisticsRows}}" wx:key="id" class="card">
+            <view class="row between">
+              <view class="grow"><text class="strong wrap">{{item.displayName}}</text><text class="meta">{{item.identity}}{{item.orgUnit ? ' · ' + item.orgUnit : ''}}</text></view>
+              <view class="score-value"><text class="strong accent">{{item.rateText}}</text><text class="meta">训练出勤率</text></view>
+            </view>
+            <view class="meter" aria-label="训练出勤率"><view class="meter-fill" style="width: {{item.rate || 0}}%;"></view></view>
+            <view class="stats-grid">
+              <text>训练 {{item.trainingAttended}}/{{item.trainingRecorded}}</text><text>任务 {{item.taskAttended}}/{{item.taskRecorded}}</text>
+              <text>请假 {{item.leaveCount}}</text><text>缺勤 {{item.trainingAbsent}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{tab === 'assignment'}}">
+        <view wx:if="{{!assignmentRows.length}}" class="card empty">暂无符合筛选条件的队员</view>
+        <view wx:else class="list">
+          <view wx:for="{{assignmentRows}}" wx:key="id" class="card">
+            <view class="row between row-start">
+              <view class="grow"><text class="strong wrap">{{item.displayName}}</text><text class="meta">{{item.identity}}{{item.orgUnit ? ' · ' + item.orgUnit : ''}}</text></view>
+              <view class="score-value"><text class="strong accent">{{item.total}} 次</text><text class="meta">已出＋待出</text></view>
+            </view>
+            <view class="metrics task-counts">
+              <view><text class="strong">{{item.attended}}</text><text class="meta">已出任务</text></view>
+              <view><text class="strong">{{item.pending}}</text><text class="meta">待出任务</text></view>
+              <view><text class="strong">{{item.assigned}}</text><text class="meta">已安排</text></view>
+            </view>
+            <view class="report-meter">
+              <view class="row between"><text class="small">训练 {{item.attendance.attended}}/{{item.attendance.recorded}}</text><text class="small muted">{{item.rateText}}</text></view>
+              <view class="meter"><view class="meter-fill" style="width: {{item.trainingRate || 0}}%;"></view></view>
+            </view>
+            <view class="report-meter">
+              <view class="row between"><text class="small">任务安排</text><text class="small muted">{{item.assigned}} 次</text></view>
+              <view class="meter"><view class="meter-fill secondary-fill" style="width: {{item.assignedShare}}%;"></view></view>
+            </view>
+            <text class="meta">请假 {{item.attendance.leave}} · 缺勤 {{item.attendance.absent}} · 已登记任务 {{item.recorded}}</text>
+            <text class="meta">最近安排 · {{item.lastLabel}}</text>
+            <text wx:if="{{activeSemester && !item.taskCandidate}}" class="meta">非当前任务候选</text>
+          </view>
+        </view>
+      </block>
+    </view>
+  </block>
+</view>
+</skin-shell>

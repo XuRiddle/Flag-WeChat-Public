@@ -1,0 +1,16 @@
+.identity { min-height: 152rpx; background: var(--flag-accent-tint); }
+.avatar { flex-shrink: 0; width: 86rpx; height: 86rpx; padding: 9rpx; border: 1rpx solid var(--flag-accent-line); border-radius: 18rpx; background: var(--flag-raised); }
+.skin-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12rpx; margin-top: 18rpx; }
+.skin-choice {
+  display: flex; align-items: center; gap: 8rpx;
+  min-height: 88rpx; min-width: 0; padding: 12rpx 10rpx 12rpx 13rpx;
+  border: 1rpx solid var(--flag-control-border); border-radius: 13rpx;
+  background: var(--flag-control);
+}
+.skin-choice.selected { border-color: var(--flag-accent); background: var(--flag-accent-tint); }
+.skin-swatch { flex-shrink: 0; width: 31rpx; height: 31rpx; overflow: hidden; border-radius: 50%; }
+.skin-swatch view { width: 51%; height: 100%; }
+.skin-label { flex: 1; min-width: 0; font-size: 25rpx; font-weight: 650; }
+.skin-choice radio { flex-shrink: 0; transform: scale(.73); transform-origin: right center; }
+.menu { padding-top: 0; padding-bottom: 0; }
+.menu-link { min-height: 94rpx; }

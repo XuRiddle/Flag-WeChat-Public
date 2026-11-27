@@ -1,0 +1,6 @@
+<view wx:if="{{loading}}" class="card empty" aria-label="加载中">正在加载…</view>
+<view wx:elif="{{error}}" class="card error-box">
+  <text class="wrap">{{error}}</text>
+  <button class="link-btn retry-btn" bindtap="retry">重试</button>
+</view>
+<view wx:elif="{{empty}}" class="card empty">{{empty}}</view>

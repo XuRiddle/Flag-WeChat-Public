@@ -1,0 +1,9 @@
+.asset-actions, .queue-link { margin-bottom: 20rpx; }
+.stock-search { margin-top: 20rpx; }
+.stock-card { padding-top: 8rpx; padding-bottom: 8rpx; }
+.stock-title { min-height: 104rpx; }
+.stock-title + view { border-top: 1rpx solid var(--flag-divider); padding: 8rpx 0; }
+.stock-numbers { min-width: 116rpx; text-align: right; }
+.stock-numbers .meta { font-size: 20rpx; }
+.available { color: var(--flag-accent-ink); font-size: 34rpx; font-weight: 700; }
+.variant-action { min-height: 76rpx; justify-content: flex-start; padding-left: 0; }

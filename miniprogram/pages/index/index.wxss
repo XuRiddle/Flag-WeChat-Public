@@ -1,0 +1,38 @@
+.team-header { margin: 2rpx 0 22rpx; }
+.team-name { display: block; font-size: 25rpx; font-weight: 650; }
+.current-semester { font-size: 22rpx; margin-top: 2rpx; }
+.inbox-link {
+  display: flex; align-items: center; gap: 8rpx; flex-shrink: 0;
+  min-height: 84rpx; padding: 0 18rpx; border: 1rpx solid var(--flag-accent-line);
+  border-radius: 15rpx; color: var(--flag-accent-ink); background: var(--flag-surface); font-weight: 650;
+}
+.unread { padding: 2rpx 8rpx; border-radius: 999rpx; background: var(--flag-accent); color: #fff; font-size: 20rpx; }
+.hero {
+  position: relative; display: flex; align-items: center; min-height: 230rpx;
+  border: 1rpx solid var(--flag-hero-border); padding: 32rpx 28rpx; border-radius: 24rpx;
+  overflow: hidden; background: var(--flag-hero);
+}
+.hero-fade {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, var(--flag-hero) 24%, var(--flag-hero-fade) 42%, transparent 65%);
+}
+.hero-copy { position: relative; width: 59%; color: var(--flag-hero-ink); }
+.hero-date { display: block; font-size: 23rpx; font-weight: 600; color: var(--flag-hero-meta); }
+.hero-title { display: block; font-size: 42rpx; line-height: 1.22; margin-top: 8rpx; font-weight: 700; }
+.hero-context { display: block; font-size: 26rpx; font-weight: 600; margin-top: 6rpx; }
+.next-card { min-height: 120rpx; }
+.next-clock {
+  display: flex; align-items: center; justify-content: center; max-width: 38%;
+  flex-shrink: 0; min-height: 72rpx; min-width: 106rpx; padding: 10rpx 14rpx;
+  border-radius: 12rpx; background: var(--flag-accent-tint); color: var(--flag-accent-ink); text-align: center;
+}
+.shortcut-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14rpx; }
+.shortcut { min-height: 114rpx; padding: 16rpx; gap: 12rpx; }
+.shortcut-icon { width: 56rpx; height: 56rpx; flex-shrink: 0; padding: 10rpx; border-radius: 12rpx; background: var(--flag-accent-tint); }
+.shortcut-icon image { width: 100%; height: 100%; }
+.shortcut .meta { font-size: 22rpx; }
+.stats { display: flex; padding: 16rpx 8rpx; }
+.stat { flex: 1; min-width: 0; text-align: center; min-height: 88rpx; padding: 4rpx; }
+.stat + .stat { border-left: 1rpx solid var(--flag-divider); }
+.stat-value { display: block; color: var(--flag-accent-ink); font-size: 38rpx; font-weight: 700; line-height: 1.25; }
+.stat .small { font-size: 22rpx; }

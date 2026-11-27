@@ -1,0 +1,15 @@
+services:
+  web:
+    volumes:
+      - type: bind
+        source: ./Caddyfile.with-mini
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./mini-api.caddy
+        target: /etc/caddy/mini-api.caddy
+        read_only: true
+        bind:
+          create_host_path: false
