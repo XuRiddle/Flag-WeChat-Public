@@ -1,4 +1,4 @@
 .message { padding-bottom: 10rpx; }
-.message-link { padding-left: 0; }
+.message-link { min-width: 0; padding-left: 0; justify-content: flex-start; text-align: left; }
 .message .notice { margin-top: 10rpx; }
 .section-mail { margin-bottom: 20rpx; }

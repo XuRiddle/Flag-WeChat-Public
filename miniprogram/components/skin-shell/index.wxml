@@ -1,1 +1,19 @@
-<view class="skin-surface" style="{{variables}}"><slot /></view>
+<view class="skin-surface" style="{{variables}}">
+  <view wx:if="{{holidayHeader && !hideHolidayHeader}}" class="holiday-trim holiday-header {{holidayLights ? 'holiday-lit' : ''}}" style="height:{{trimScale * 0.88}}rpx" aria-hidden="true">
+    <artwork-image artwork="christmas-header" fallback="/assets/christmas/header.png" />
+  </view>
+  <slot />
+  <view wx:if="{{holidayFooter}}" class="holiday-trim holiday-footer {{holidayLights ? 'holiday-lit' : ''}}" style="height:{{trimScale * 1.5}}rpx" aria-hidden="true">
+    <artwork-image artwork="christmas-footer" fallback="/assets/christmas/footer.png" />
+  </view>
+  <view wx:if="{{!hideMotionOverlays && particles.length}}" class="seasonal-overlay seasonal-{{effect}}" style="opacity:{{effectOpacity}}" aria-hidden="true">
+    <view wx:for="{{particles}}" wx:key="id" class="seasonal-particle" style="{{item.style}}">
+      <view class="seasonal-shape" style="{{item.swayStyle}}">{{item.glyph}}</view>
+    </view>
+  </view>
+  <view wx:if="{{!hideMotionOverlays && holidayParticles.length}}" class="seasonal-overlay seasonal-snow holiday-overlay {{holidayLights ? 'holiday-lit' : ''}}" aria-hidden="true">
+    <view wx:for="{{holidayParticles}}" wx:key="id" class="seasonal-particle" style="{{item.style}}">
+      <view class="seasonal-shape" style="{{item.swayStyle}}">{{index % 3 === 0 ? '✦' : item.glyph}}</view>
+    </view>
+  </view>
+</view>

@@ -12,6 +12,7 @@ export interface MemberRecord {
 
 export interface OrganizationMember {
   id: string; updatedAt: string; memberType: string; dutyGroup: string | null; squadronId: string | null
+  primaryDepartmentId?: string | null
   positionCodes: string[]
 }
 

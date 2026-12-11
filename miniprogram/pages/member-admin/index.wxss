@@ -1,4 +1,5 @@
 .filters { display: flex; flex-direction: column; gap: 14rpx; }
-.filters .segment { padding-left: 4rpx; padding-right: 4rpx; font-size: 24rpx; }
+.filters .segments { margin-bottom: 0; }
+.filters .segments > .segment { flex: 1 0 auto; padding-inline: 8rpx; font-size: 24rpx; }
 .member-link { padding: 20rpx 0; }
-.page-heading .btn { display: flex; align-items: center; }
+.member-category .picker-value { min-height: 88rpx; }

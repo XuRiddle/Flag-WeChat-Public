@@ -1,4 +1,5 @@
 .team-header { margin: 2rpx 0 22rpx; }
+.team-emblem { width: 58rpx; height: 58rpx; flex-shrink: 0; }
 .team-name { display: block; font-size: 25rpx; font-weight: 650; }
 .current-semester { font-size: 22rpx; margin-top: 2rpx; }
 .inbox-link {
@@ -11,6 +12,27 @@
   position: relative; display: flex; align-items: center; min-height: 230rpx;
   border: 1rpx solid var(--flag-hero-border); padding: 32rpx 28rpx; border-radius: 24rpx;
   overflow: hidden; background: var(--flag-hero);
+}
+.hero-artwork { position: absolute; top: 0; right: 0; bottom: 0; width: 61%; overflow: hidden; }
+.hero-art { position: absolute; width: 648rpx; height: 216rpx; right: -89rpx; bottom: -3rpx; opacity: .89; }
+.hero-art.formation-art { width: 576rpx; height: 192rpx; right: -18rpx; bottom: 13rpx; opacity: 1; animation: dawn-hero-enter 900ms ease-out both; }
+@keyframes dawn-hero-enter {
+  from { opacity: .3; }
+  to { opacity: 1; }
+}
+.formation-mist {
+  position: absolute; top: 0; left: -18%; width: 140%; height: 48%; pointer-events: none;
+  background: radial-gradient(ellipse at 61% 48%, #ead2a974, transparent 55%),
+    radial-gradient(ellipse at 24% 76%, #a8bdc26b, transparent 49%);
+  animation: dawn-mist-drift 20s ease-in-out infinite alternate;
+}
+@keyframes dawn-mist-drift {
+  from { opacity: .30; transform: translateX(-28rpx); }
+  to { opacity: .72; transform: translateX(24rpx); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-art.formation-art { animation: none; }
+  .formation-mist { display: none; }
 }
 .hero-fade {
   position: absolute; inset: 0;

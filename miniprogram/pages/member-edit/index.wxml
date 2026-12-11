@@ -6,22 +6,23 @@
     </picker>
   </view>
   <view class="field">
-    <text class="label">所属组别</text>
+    <text class="label">{{hasCatalog ? '主部门' : '所属组别'}}</text>
     <picker range="{{dutyGroups}}" range-key="label" value="{{groupIndex}}" data-key="dutyGroup" bindchange="changeOfficeChoice" disabled="{{officeDisabled}}">
-      <view class="control picker-value"><text>{{dutyGroups[groupIndex].label}}</text><text class="chevron">›</text></view>
+      <view class="control picker-value"><text class="grow wrap">{{dutyGroups[groupIndex].label}}</text><text class="chevron">›</text></view>
     </picker>
   </view>
   <view wx:if="{{!creating}}" class="field">
     <text class="label">所属中队</text>
     <picker range="{{squadrons}}" range-key="label" value="{{squadronIndex}}" data-key="squadronId" bindchange="changeOfficeChoice" disabled="{{officeDisabled}}">
-      <view class="control picker-value"><text>{{squadrons[squadronIndex].label}}</text><text class="chevron">›</text></view>
+      <view class="control picker-value"><text class="grow wrap">{{squadrons[squadronIndex].label}}</text><text class="chevron">›</text></view>
     </picker>
   </view>
   <view wx:if="{{visiblePositions.length}}" class="field">
     <text class="label">兼任职务</text>
     <checkbox-group bindchange="changePositions">
       <label wx:for="{{visiblePositions}}" wx:key="code" class="row option-row">
-        <checkbox value="{{item.code}}" checked="{{item.checked}}" disabled="{{officeDisabled}}" /><text>{{item.name}}</text>
+        <checkbox value="{{item.code}}" checked="{{item.checked}}" disabled="{{officeDisabled || item.disabled}}" />
+        <view class="grow"><text class="wrap">{{item.name}}</text><text wx:if="{{item.department}}" class="meta wrap">{{item.department}}</text></view>
       </label>
     </checkbox-group>
   </view>
@@ -37,7 +38,7 @@
     </view>
     <view wx:else class="page-heading">
       <view class="row between"><text class="title wrap grow">{{member.displayName}}</text><text class="pill {{state.tone}}">{{state.label}}</text></view>
-      <text class="meta">{{member.username}} · {{identity}}{{member.orgUnit ? ' · ' + member.orgUnit : ''}}</text>
+      <text class="meta wrap">{{member.username}} · {{identity}}{{member.orgUnit ? ' · ' + member.orgUnit : ''}}</text>
       <text wx:if="{{archiveDate}}" class="meta">归档时间 · {{archiveDate}}</text>
     </view>
 
@@ -69,9 +70,9 @@
           <block wx:if="{{group.title !== '服装尺码（选填）' || showMeasurements}}">
           <view wx:for="{{group.items}}" wx:key="key" wx:for-item="field" class="field">
             <text class="label">{{field.label}}{{field.unit ? '（' + field.unit + '）' : ''}}</text>
-            <text wx:if="{{member.departureId}}" class="meta">{{field.display || '未填写'}}</text>
+            <text wx:if="{{member.departureId || !canEditProfile}}" class="meta wrap">{{field.display || '未填写'}}</text>
             <picker wx:elif="{{field.choices}}" range="{{field.choices}}" value="{{field.selection}}" range-key="label" data-key="{{field.key}}" bindchange="changeChoice" disabled="{{saving}}">
-              <view class="control picker-value"><text>{{field.display || '请选择'}}</text><text class="chevron">›</text></view>
+              <view class="control picker-value"><text class="grow wrap">{{field.display || '请选择'}}</text><text class="chevron">›</text></view>
             </picker>
             <input wx:else class="control" type="{{field.range ? 'digit' : 'text'}}" maxlength="{{field.max || 8}}" value="{{field.value}}" data-key="{{field.key}}" bindinput="changeText" disabled="{{saving}}" />
           </view>
@@ -88,43 +89,43 @@
             <text wx:else class="meta">{{roleChoices[roleIndex].label}}</text>
           </view>
           <view wx:if="{{creating && account.role !== 'observer'}}" class="field">
-            <template is="officeFields" data="{{creating, memberTypes, typeIndex, dutyGroups, groupIndex, visiblePositions, officeDisabled: saving}}" />
+            <template is="officeFields" data="{{creating, hasCatalog, memberTypes, typeIndex, dutyGroups, groupIndex, visiblePositions, officeDisabled: saving}}" />
           </view>
           <view class="field">
             <text class="label">入队日期</text>
             <view class="row">
-              <picker class="grow" mode="date" value="{{account.joinedOn}}" data-key="joinedOn" bindchange="changeDate" disabled="{{saving || member.departureId}}">
+              <picker class="grow" mode="date" value="{{account.joinedOn}}" data-key="joinedOn" bindchange="changeDate" disabled="{{saving || member.departureId || !canEditProfile}}">
                 <view class="control picker-value"><text>{{account.joinedOn || '未填写'}}</text><text class="chevron">›</text></view>
               </picker>
-              <button wx:if="{{account.joinedOn && !member.departureId}}" class="link-btn" data-key="joinedOn" bindtap="clearDate" disabled="{{saving}}">清除</button>
+              <button wx:if="{{canEditProfile && account.joinedOn && !member.departureId}}" class="link-btn" data-key="joinedOn" bindtap="clearDate" disabled="{{saving}}">清除</button>
             </view>
           </view>
           <view class="field">
             <text class="label">离队日期</text>
             <view wx:if="{{!account.accountPermanent}}" class="row">
-              <picker class="grow" mode="date" value="{{account.leftOn}}" data-key="leftOn" bindchange="changeDate" disabled="{{saving || member.departureId}}">
+              <picker class="grow" mode="date" value="{{account.leftOn}}" data-key="leftOn" bindchange="changeDate" disabled="{{saving || member.departureId || !canEditProfile}}">
                 <view class="control picker-value"><text>{{account.leftOn || '未填写'}}</text><text class="chevron">›</text></view>
               </picker>
-              <button wx:if="{{account.leftOn && !member.departureId}}" class="link-btn" data-key="leftOn" bindtap="clearDate" disabled="{{saving}}">清除</button>
+              <button wx:if="{{canEditProfile && account.leftOn && !member.departureId}}" class="link-btn" data-key="leftOn" bindtap="clearDate" disabled="{{saving}}">清除</button>
             </view>
             <text class="meta">{{account.accountPermanent ? '永久账号' : '离队日期当天仍可登录，次日到期。'}}</text>
           </view>
           <view class="row between option-row">
             <text class="strong">永久账号</text>
-            <switch checked="{{account.accountPermanent}}" data-key="accountPermanent" bindchange="changeAccountFlag" disabled="{{saving || member.departureId}}" />
+            <switch checked="{{account.accountPermanent}}" data-key="accountPermanent" bindchange="changeAccountFlag" disabled="{{saving || member.departureId || !canEditProfile || !fullAccountEditor}}" />
           </view>
           <view wx:if="{{!creating && !member.departureId}}" class="row between option-row">
             <view class="grow"><text class="strong">账号启用</text><text class="meta">停用账号可从队员名单中重新开启。</text></view>
-            <switch checked="{{account.isActive}}" data-key="isActive" bindchange="changeAccountFlag" disabled="{{saving || self}}" />
+            <switch checked="{{account.isActive}}" data-key="isActive" bindchange="changeAccountFlag" disabled="{{saving || self || !canEditProfile || !fullAccountEditor}}" />
           </view>
           <view wx:if="{{!creating}}" class="field notes">
             <text class="label">管理备注</text>
-            <text wx:if="{{member.departureId}}" class="meta">{{account.notes || '无'}}</text>
+            <text wx:if="{{member.departureId || !canEditProfile}}" class="meta wrap">{{account.notes || '无'}}</text>
             <textarea wx:else class="control textarea" maxlength="500" value="{{account.notes}}" bindinput="changeNotes" disabled="{{saving}}" />
           </view>
         </view>
         <view wx:if="{{actionError}}" class="notice error">{{actionError}}</view>
-        <button wx:if="{{!member.departureId}}" class="btn btn-primary btn-full" bindtap="saveProfile" loading="{{saving}}" disabled="{{saving || (!creating && !profileDirty)}}">{{creating ? '创建队员账号' : '保存队员资料'}}</button>
+        <button wx:if="{{canEditProfile && !member.departureId}}" class="btn btn-primary btn-full" bindtap="saveProfile" loading="{{saving}}" disabled="{{saving || (!creating && !profileDirty)}}">{{creating ? '创建队员账号' : '保存队员资料'}}</button>
       </view>
     </block>
 
@@ -135,10 +136,11 @@
           <text class="heading section-top">归属与职务</text>
           <text class="meta">{{semester.name}}</text>
           <view class="office-fields">
-            <template is="officeFields" data="{{creating, memberTypes, typeIndex, dutyGroups, groupIndex, squadrons, squadronIndex, visiblePositions, officeDisabled: saving || confirming || seconds}}" />
+            <template is="officeFields" data="{{creating, hasCatalog, memberTypes, typeIndex, dutyGroups, groupIndex, squadrons, squadronIndex, visiblePositions, officeDisabled: saving || confirming || seconds}}" />
           </view>
           <button class="btn btn-primary btn-full" bindtap="saveOffice" disabled="{{!officeDirty || saving || confirming || seconds}}">保存归属与职务</button>
         </view>
+        <button wx:if="{{canOpenAppointments}}" class="btn btn-full" bindtap="openAppointments" disabled="{{officeDirty || saving || confirming || seconds}}">管理主部门和兼任部门</button>
         <view wx:elif="{{!member.departureId && !orgError}}" class="card">
           <text class="heading">归属与职务</text>
           <text class="meta">{{member.orgUnit || '未分组'}}{{semester ? ' · ' + semester.name : ''}}</text>
@@ -148,8 +150,8 @@
           <text class="heading">{{member.departureId ? '退队归档' : '办理退队'}}</text>
           <text class="meta">{{member.departureId ? '该队员的历史记录已保留。' : '归档会停用账号及当前学期考勤资格，并撤销待处理的请假和销假。'}}</text>
           <view wx:if="{{canDepart && seconds}}" class="row between pending-section">
-            <text class="strong accent">将在 {{seconds}} 秒后办理退队</text>
-            <button class="btn" bindtap="cancelDeparture">撤销</button>
+            <text class="strong accent grow wrap">将在 {{seconds}} 秒后办理退队</text>
+            <button class="btn btn-compact" bindtap="cancelDeparture">撤销</button>
           </view>
           <button wx:elif="{{canDepart}}" class="btn btn-danger btn-full pending-section" bindtap="startDeparture" disabled="{{saving || confirming || officeDirty}}">办理退队</button>
           <text wx:if="{{officeDirty && canDepart}}" class="meta">请先保存归属设置。</text>

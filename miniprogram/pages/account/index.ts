@@ -1,6 +1,6 @@
 import { logout, requireUser } from '../../lib/api'
 import { userLabel } from '../../lib/format'
-import { canManageMembers, canReadReports } from '../../lib/management-access'
+import { canReadMembers, canReadReports } from '../../lib/management-access'
 import type { User } from '../../lib/types'
 import { confirmAction, feedback, messageOf } from '../../lib/ui'
 import { applyNativeSkin, currentSkin, selectSkin, skinOptions } from '../../lib/skin'
@@ -20,7 +20,7 @@ Page({
     try {
       const user = await requireUser()
       if (user) this.setData({
-        user, identity: userLabel(user), canReadScores: canReadReports(user), canManageRoster: canManageMembers(user),
+        user, identity: userLabel(user), canReadScores: canReadReports(user), canManageRoster: canReadMembers(user),
         canReadTeam: user.role === 'observer' || user.capabilities.some(code => /^organization\.structure\.(?:read|manage)$/.test(code)),
       })
     } catch (error) {

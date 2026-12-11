@@ -1,1 +1,5 @@
-{ "navigationBarTitleText": "登录旗迹", "enablePullDownRefresh": false }
+{
+  "navigationBarTitleText": "登录旗迹",
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": false
+}

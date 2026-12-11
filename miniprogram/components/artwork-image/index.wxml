@@ -1,0 +1,8 @@
+<view class="artwork-stack {{ready ? 'artwork-ready' : ''}} {{motion ? 'artwork-motion' : ''}}" aria-hidden="true">
+  <view wx:if="{{artwork === 'crimson-orbit'}}" class="artwork-fallback orbit-fallback" />
+  <image class="artwork-fallback" src="{{fallback}}" mode="{{mode}}" binderror="fallbackError" />
+  <view wx:for="{{layers}}" wx:key="key" class="artwork-layer artwork-{{item.role}}" style="{{item.role === 'particles' ? particleStyle : ''}}">
+    <image class="artwork-layer-image" src="{{item.src}}" mode="{{item.role === 'particles' ? 'scaleToFill' : mode}}" webp="{{true}}"
+      data-key="{{item.key}}" bindload="loadLayer" binderror="layerError" />
+  </view>
+</view>

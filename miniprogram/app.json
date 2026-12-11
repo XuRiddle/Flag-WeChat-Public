@@ -1,4 +1,5 @@
 {
+  "entryPagePath": "pages/login/index",
   "pages": [
     "pages/index/index",
     "pages/training/index",
@@ -15,6 +16,7 @@
     "pages/profile/index",
     "pages/registration/index",
     "pages/team/index",
+    "pages/appointments/index",
     "pages/attendance/index",
     "pages/attendance-manage/index",
     "pages/publish/index",
@@ -22,7 +24,11 @@
     "pages/member-admin/index",
     "pages/member-edit/index",
     "pages/notifications/index",
-    "pages/developer/index"
+    "pages/system-settings/index",
+    "pages/mail-image-settings/index",
+    "pages/developer/index",
+    "pages/organization-schema/index",
+    "pages/appearance/index"
   ],
   "window": {
     "navigationBarTitleText": "旗迹",
@@ -40,7 +46,7 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "工作台",
+        "text": "主页",
         "iconPath": "assets/tab-home.png",
         "selectedIconPath": "assets/tab-home-active.png"
       },
@@ -66,7 +72,9 @@
   },
   "usingComponents": {
     "page-state": "/components/page-state/index",
-    "skin-shell": "/components/skin-shell/index"
+    "skin-shell": "/components/skin-shell/index",
+    "artwork-image": "/components/artwork-image/index",
+    "module-snowman": "/components/module-snowman/index"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",

@@ -35,15 +35,16 @@
 .attendance-key .training::before { background: var(--attendance-training); }
 .attendance-key .task::before { background: var(--attendance-task); }
 .month-scroll { white-space: nowrap; width: 100%; }
-.month-row { display: inline-flex; align-items: end; min-width: 100%; gap: 12rpx; padding-top: 12rpx; }
+.month-row { display: inline-flex; align-items: flex-end; min-width: 100%; gap: 12rpx; padding-top: 12rpx; }
 .month-button {
-  display: flex; flex: 1 0 68rpx; flex-direction: column; align-items: center; justify-content: end;
-  min-width: 68rpx; padding: 8rpx 3rpx; border-radius: 10rpx; background: transparent; font-size: 23rpx; line-height: 1.35;
+  display: flex; flex: 1 0 68rpx; flex-direction: column; align-items: center; justify-content: flex-end;
+  width: auto !important; min-width: 68rpx; max-width: none; margin: 0;
+  padding: 8rpx 3rpx; border-radius: 10rpx; background: transparent; font-size: 23rpx; line-height: 1.35;
 }
 .month-button.active { background: var(--flag-accent-tint); color: var(--flag-accent-ink); font-weight: 700; }
-.month-plot { display: flex; align-items: end; justify-content: center; width: 100%; height: 138rpx; margin-top: 5rpx; }
-.month-column { display: flex; flex-direction: column; justify-content: end; overflow: hidden; width: 26rpx; border-radius: 6rpx 6rpx 2rpx 2rpx; background: var(--attendance-task); }
+.month-plot { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 138rpx; margin-top: 5rpx; }
+.month-column { display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; width: 26rpx; border-radius: 6rpx 6rpx 2rpx 2rpx; background: var(--attendance-task); }
 .month-training { background: var(--attendance-training); width: 100%; }
 .month-label { display: block; margin-top: 5rpx; }
 .month-detail { min-height: 54rpx; margin-top: 7rpx; }
-.month-detail .link-btn { min-height: 60rpx; padding: 4rpx 8rpx; }
+.month-detail .link-btn { flex-shrink: 0; }

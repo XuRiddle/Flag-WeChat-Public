@@ -1,10 +1,11 @@
-import { api, requireUser } from '../../lib/api'
+import { api, hasSessionToken, requireUser } from '../../lib/api'
 import { currentSkin } from '../../lib/skin'
-import { canManageMembers, canReadReports } from '../../lib/management-access'
+import { canReadMembers, canReadReports } from '../../lib/management-access'
 import { chinaDate, dateLabel, trainingCard, userLabel } from '../../lib/format'
 import { attendanceAccess } from '../../lib/schedule'
 import type { Dashboard, InboxCounts, VisitorOverview } from '../../lib/types'
 import { messageOf } from '../../lib/ui'
+import { selectSnowmanSlot } from '../../lib/christmas-decor'
 
 const shortcuts = [
   {
@@ -43,16 +44,20 @@ const shortcuts = [
 
 Page({
   data: {
-    loading: true, error: '', ready: false, busy: false, observer: false,
+    showHome: hasSessionToken(), loading: true, error: '', ready: false, busy: false, observer: false, pageVisible: false,
+    snowman: null as ReturnType<typeof selectSnowmanSlot<'next' | 'shortcuts'>> | null,
     displayName: '', role: '', date: '', semester: '', unread: 0, pending: 0,
     attendance: 0, activeLoans: 0, memberCount: 0, next: null as ReturnType<typeof trainingCard> | null,
     skin: currentSkin(), shortcuts, canPublish: false, canReadAttendance: false, canReadScores: false, canManageRoster: false,
   },
 
+  onLoad() { this.setData({ snowman: selectSnowmanSlot(['next', 'shortcuts']) }) },
   onShow() {
-    this.setData({ skin: currentSkin() })
+    const showHome = hasSessionToken()
+    this.setData({ showHome, skin: currentSkin(), pageVisible: showHome })
     return this.load()
   },
+  onHide() { this.setData({ pageVisible: false }) },
   async onPullDownRefresh() { try { await this.load() } finally { wx.stopPullDownRefresh() } },
 
   async load() {
@@ -64,7 +69,7 @@ Page({
       const { read, write } = attendanceAccess(user)
       const identity = {
         displayName: user.displayName, role: userLabel(user), date: dateLabel(chinaDate()), ready: true,
-        canReadAttendance: read, canPublish: write, canReadScores: canReadReports(user), canManageRoster: canManageMembers(user),
+        canReadAttendance: read, canPublish: write, canReadScores: canReadReports(user), canManageRoster: canReadMembers(user),
       }
       if (user.role === 'observer') {
         const data = await api<VisitorOverview>('/visiting')

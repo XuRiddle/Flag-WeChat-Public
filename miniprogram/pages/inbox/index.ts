@@ -2,6 +2,7 @@ import { api, requireUser } from '../../lib/api'
 import { dateTimeLabel } from '../../lib/format'
 import type { InboxCounts, InboxItem } from '../../lib/types'
 import { feedback, messageOf, routeParam, type Tap } from '../../lib/ui'
+import { selectSnowmanSlot } from '../../lib/christmas-decor'
 
 type MessageRow = InboxItem & { time: string; url: string; switchTab: boolean }
 
@@ -20,11 +21,13 @@ function destinations(item: InboxItem, canOpenTeamScores: boolean) {
 Page({
   data: {
     ready: false, loading: true, busy: false, saving: false, error: '', actionError: '',
+    snowman: null as ReturnType<typeof selectSnowmanSlot<'mail' | 'filter'>> | null,
     filter: 'all', history: false, unread: 0,
     rows: [] as MessageRow[], visible: [] as MessageRow[],
   },
 
   onLoad(query) {
+    this.setData({ snowman: selectSnowmanSlot(['mail', 'filter']) })
     if (query.filter === 'action') this.setData({ filter: 'action' })
   },
 

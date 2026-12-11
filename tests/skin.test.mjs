@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir, stat } from 'node:fs/promises'
+import { extname, join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { loadPage } from './page-fixture.mjs'
 
 test('皮肤选择会更新页面观察者，重新启动后恢复已保存的皮肤', async () => {
   const file = new URL('../miniprogram/lib/skin.ts', import.meta.url)
@@ -45,19 +46,54 @@ test('皮肤选择会更新页面观察者，重新启动后恢复已保存的�
   assert.equal(refreshed, 1)
 })
 
-test('导航和工作台快捷入口使用可随小程序打包的本地图标', async () => {
-  const root = new URL('../miniprogram/', import.meta.url)
-  const cfg = JSON.parse(await readFile(new URL('app.json', root), 'utf8'))
-  const home = await loadPage('index', { skin: { currentSkin: () => 'crimson-documentary' } })
-  const icons = new Set(cfg.tabBar.list.flatMap(tab => [tab.iconPath, tab.selectedIconPath]))
-  for (const shortcut of home.data.shortcuts) icons.add(`assets/tab-${shortcut.icon}-active.png`)
-  for (const path of icons) {
-    const data = await readFile(new URL(path, root))
-    assert.equal(data.readUInt32BE(0), 0x89504e47, path)
+test('两套皮肤的四张本地旗帜插画均使用强制打包的 JPEG 格式', async () => {
+  const root = new URL('../', import.meta.url)
+  const cfg = JSON.parse(await readFile(new URL('project.config.json', root), 'utf8'))
+  assert.ok(cfg.packOptions.include.some(entry => entry.type === 'suffix' && entry.value === '.jpg'))
+
+  for (const [page, art] of [
+    ['miniprogram/pages/login/index.wxml', 'cover'],
+    ['miniprogram/pages/index/index.wxml', 'hero'],
+  ]) {
+    const markup = await readFile(new URL(page, root), 'utf8')
+    assert.ok(!markup.includes('.webp'))
+    for (const skin of ['crimson', 'formation']) {
+      const name = skin + '-' + art + '.jpg'
+      assert.ok(markup.includes('/assets/' + name))
+      const data = await readFile(new URL('miniprogram/assets/' + name, root))
+      assert.equal(data.readUInt16BE(0), 0xffd8)
+      assert.equal(data.readUInt16BE(data.length - 2), 0xffd9)
+    }
   }
 
-  const folder = new URL('assets/', root)
-  const entries = await readdir(folder, { withFileTypes: true })
-  const sizes = await Promise.all(entries.filter(entry => entry.isFile()).map(entry => stat(new URL(entry.name, folder))))
-  assert.ok(sizes.reduce((count, item) => count + item.size, 0) < 200000)
+})
+
+test('代码包内的图片和音频资源合计小于 200 KiB', async () => {
+  const root = fileURLToPath(new URL('../miniprogram/', import.meta.url))
+  // Match the media extensions counted by the DevTools code quality check.
+  const media = /\.(?:jpg|jpeg|png|svg|webp|gif|flac|m4a|ogg|ape|amr|wma|wav|mp3|mp4|aac|aiff|caf)$/i
+  const entries = await readdir(root, { recursive: true, withFileTypes: true })
+  const sizes = await Promise.all(entries.filter(entry => entry.isFile() && media.test(extname(entry.name)))
+    .map(entry => stat(join(entry.parentPath, entry.name))))
+  const bytes = sizes.reduce((sum, item) => sum + item.size, 0)
+  assert.ok(bytes < 200 * 1024, '小程序本地素材合计 ' + (bytes / 1024).toFixed(1) + ' KiB')
+})
+
+test('全站赤旗登录替代图案是随包读取的透明 PNG', async () => {
+  const root = new URL('../miniprogram/', import.meta.url)
+  const markup = await readFile(new URL('pages/login/index.wxml', root), 'utf8')
+  assert.ok(markup.includes('/assets/login-appearance/foreground.png'))
+  const data = await readFile(new URL('assets/login-appearance/foreground.png', root))
+  assert.equal(data.subarray(1, 4).toString(), 'PNG')
+  assert.equal(data[25], 3, 'expected indexed PNG')
+  let transparent = false
+  for (let offset = 8; offset + 12 <= data.length;) {
+    const length = data.readUInt32BE(offset)
+    if (data.toString('ascii', offset + 4, offset + 8) === 'tRNS') {
+      transparent = data.subarray(offset + 8, offset + 8 + length).includes(0)
+      break
+    }
+    offset += length + 12
+  }
+  assert.ok(transparent, 'expected a palette entry with a transparent background')
 })

@@ -14,7 +14,7 @@
       <view class="field">
         <text class="label">请假类型</text>
         <picker mode="selector" range="{{typeLabels}}" value="{{typeIndex + 1}}" bindchange="chooseType" disabled="{{saving}}">
-          <view class="control picker-value"><text>{{typeLabels[typeIndex + 1]}}</text><text class="chevron">›</text></view>
+          <view class="control picker-value"><text class="grow wrap">{{typeLabels[typeIndex + 1]}}</text><text class="chevron">›</text></view>
         </picker>
       </view>
       <view class="field">

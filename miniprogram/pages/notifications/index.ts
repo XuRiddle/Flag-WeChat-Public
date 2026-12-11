@@ -1,12 +1,13 @@
-import { api, ApiError, requireUser } from '../../lib/api'
+import { api, ApiError, discardApiTempFile, downloadApiFile, requireUser } from '../../lib/api'
 import { chinaDate, dateTimeLabel } from '../../lib/format'
+import { chooseMailImages, mailImageRequest, maxMailImages, parseImageLimits, validateImageSizes, type MailImage, type MailImageLimits } from '../../lib/mail-images'
 import { builtIn, eligibleMembers, forgetMailSubmission, lastMailSubmission, mailDraft, mailKinds, mailRequestId, mailSources,
   rememberMailSubmission, type MailContext, type MailCopy,
-  type MailDraft, type MailKind, type MailPreview, type MailSource, type MailTemplate, type SentMail } from '../../lib/notifications'
+  type MailDraft, type MailKind, type MailPreview, type MailSource, type MailTemplate, type SentMail, type SentMailDetail } from '../../lib/notifications'
 import { confirmAction, messageOf, routeParam, type Input, type NumberPicker, type Tap } from '../../lib/ui'
 
 type Choice = { value: string; label: string }
-type Pending = { draft: MailDraft; requestId: string; previewHash: string }
+type Pending = { draft: MailDraft; requestId: string; previewHash: string; images: MailImage[] }
 const emptySource: Choice = { value: '', label: '请选择' }
 
 Page({
@@ -18,6 +19,8 @@ Page({
     dueDate: '', dueTime: '18:00', templates: ['选择模板'], templateIndex: 0, personalSelected: false, templateError: '',
     preview: null as MailPreview | null, cooling: '', seconds: 0, history: false, historyBusy: false,
     records: [] as (SentMail & { time: string })[], page: 1, more: false, historyError: '',
+    sentDetail: null as SentMailDetail | null, sentPreview: false,
+    imageLimits: null as MailImageLimits | null, images: [] as MailImage[], canSetImageLimits: false, choosingImages: false,
   },
   context: null as MailContext | null,
   allSources: [] as MailSource[],
@@ -25,8 +28,10 @@ Page({
   copies: {} as Partial<Record<MailKind, MailCopy>>,
   owner: '', linked: '', visible: false, unloaded: false, loadVersion: 0, revision: 0, historyVersion: 0,
   requestId: '', pending: null as Pending | null, timer: undefined as ReturnType<typeof setInterval> | undefined,
+  sentFiles: null as Map<number, string> | null,
 
   onLoad(query) {
+    this.sentFiles = new Map()
     const id = routeParam(query.sourceId)
     if (id && ['SESSION', 'LEAVE', 'UNIFORM_REQUEST', 'RETURN_REQUEST', 'LOAN'].includes(query.sourceType || '')) {
       this.linked = query.sourceType + ':' + id
@@ -34,7 +39,7 @@ Page({
   },
   onShow() { this.visible = true; return this.load() },
   onHide() { this.visible = false; this.revision++; this.loadVersion++; this.cancelCountdown() },
-  onUnload() { this.unloaded = true; this.visible = false; this.revision++; this.loadVersion++; this.historyVersion++; this.cancelCountdown() },
+  onUnload() { this.unloaded = true; this.visible = false; this.revision++; this.loadVersion++; this.historyVersion++; this.cancelCountdown(); this.clearSentFiles() },
 
   async load() {
     const version = ++this.loadVersion
@@ -60,13 +65,15 @@ Page({
       this.allSources = sources
       this.personal = personal ?? []
       const kinds = mailKinds(context, sources)
+      const imageLimits = context.imageLimits ? parseImageLimits(context.imageLimits) : null
       const requested = this.linked ? this.linked.startsWith('SESSION:') ? 'SESSION' : 'REMINDER' : this.data.kind
       const kind = kinds.find(item => item.value === requested)?.value ?? kinds[0]?.value ?? 'NOTICE'
       const allowedIds = new Set(context.members.filter(member => member.hasEmail).map(member => member.id))
       const selectedIds = this.data.selectedIds.filter(id => allowedIds.has(id))
       const options = [emptySource, ...mailSources(kind, sources)]
       const sourceIndex = Math.max(0, options.findIndex(item => item.value === (this.linked || oldSource)))
-      if (previous && (kind !== this.data.kind || oldSource !== options[sourceIndex].value || selectedIds.length !== this.data.selectedIds.length)) {
+      if (previous && (kind !== this.data.kind || oldSource !== options[sourceIndex].value || selectedIds.length !== this.data.selectedIds.length
+        || previous.imageLimits?.revision !== imageLimits?.revision)) {
         this.invalidate()
       }
       if (this.data.kind !== kind) {
@@ -77,6 +84,7 @@ Page({
       const groups = ['全部范围', ...context.groups.map(group => groupLabels[group.kind] + ' · ' + group.name)]
       this.setData({ ready: true, kind, kinds, sources: options, sourceIndex, selectedIds, groups, groupIndex: 0,
         mailEnabled: context.mailEnabled, from: context.from || '', today: chinaDate(),
+        imageLimits, canSetImageLimits: Boolean(imageLimits && user.role === 'admin'), ...(imageLimits ? {} : { images: [] }),
         templateError: personal ? '' : '个人模板读取失败，可重试或使用常用模板。' })
       if (this.linked && !sourceIndex) this.setData({ actionError: '该事项已处理或已超出当前可提醒范围。' })
       this.linked = ''
@@ -85,6 +93,35 @@ Page({
     } catch (error) {
       if (this.visible && version === this.loadVersion) this.setData({ error: messageOf(error) })
     }
+  },
+  async addImages() {
+    const limit = this.data.imageLimits
+    const remaining = maxMailImages - this.data.images.length
+    if (!limit || !remaining || this.data.choosingImages || this.data.busy || this.data.seconds) return
+    const owner = this.owner
+    this.setData({ choosingImages: true, actionError: '' })
+    try {
+      const selected = await chooseMailImages(remaining)
+      if (this.unloaded || owner !== this.owner || !selected.length || !this.data.imageLimits) return
+      const images = [...this.data.images]
+      for (const file of selected) if (!images.some(item => item.path === file.path)) images.push(file)
+      validateImageSizes(images, this.data.imageLimits)
+      this.invalidate()
+      this.setData({ images })
+    } catch (error) {
+      if (!this.unloaded) this.setData({ actionError: messageOf(error) })
+    } finally { if (!this.unloaded) this.setData({ choosingImages: false }) }
+  },
+  removeImage(event: Tap) {
+    if (this.data.busy || this.data.seconds || this.data.choosingImages) return
+    const path = event.currentTarget.dataset.path
+    this.invalidate()
+    this.setData({ images: this.data.images.filter(item => item.path !== path) })
+  },
+  showImage(event: Tap) {
+    const current = event.currentTarget.dataset.path
+    const urls = this.data.images.map(item => item.path)
+    if (urls.includes(current)) wx.previewImage({ current, urls })
   },
 
   cancelCountdown() {
@@ -214,7 +251,7 @@ Page({
   },
 
   async buildPreview() {
-    if (!this.visible || this.data.busy || !this.data.mailEnabled || !this.data.kinds.some(item => item.value === this.data.kind)) return
+    if (!this.visible || this.data.busy || this.data.choosingImages || !this.data.mailEnabled || !this.data.kinds.some(item => item.value === this.data.kind)) return
     this.cancelCountdown()
     const version = ++this.revision
     this.pending = null
@@ -222,13 +259,17 @@ Page({
     try {
       const { kind, selectedIds, dueDate, dueTime, sources, sourceIndex } = this.data
       const source = this.allSources.find((item: MailSource) => item.sourceType + ':' + item.id === sources[sourceIndex]?.value)
-      const draft = mailDraft(kind, this.data, selectedIds, source, dueDate, dueTime)
-      const preview = await api<MailPreview>('/notifications/preview', { method: 'POST', data: draft })
+      const images = [...this.data.images]
+      if (images.length && !this.data.imageLimits) throw new Error('邮件图片设置已更新，请移除图片后重新预览')
+      const draft = mailDraft(kind, this.data, selectedIds, source, dueDate, dueTime, images.length > 0)
+      const preview = images.length && this.data.imageLimits
+        ? await mailImageRequest<MailPreview>('/notifications/preview', draft, images, this.data.imageLimits)
+        : await api<MailPreview>('/notifications/preview', { method: 'POST', data: draft })
       const priorId = this.priorSubmission(preview.previewHash)
       const requestId = priorId || this.requestId || await mailRequestId()
       if (!this.visible || version !== this.revision) return
       this.requestId = requestId
-      this.pending = { draft, requestId, previewHash: preview.previewHash }
+      this.pending = { draft, requestId, previewHash: preview.previewHash, images }
       this.setData({ preview, cooling: dateTimeLabel(preview.coolingUntil),
         notice: priorId ? '这封邮件上次的提交结果尚待确认。可查看发送记录，重试将使用同一提交编号。' : '' }, () => {
         if (this.visible && this.pending) wx.pageScrollTo({ selector: '#mail-preview', duration: 200 })
@@ -272,13 +313,15 @@ Page({
     const key = this.submissionKey(pending.previewHash)
     rememberMailSubmission(key, requestId)
     try {
-      const result = await api<{ message: string }>('/notifications', { method: 'POST', data: {
-        ...pending.draft, requestId, previewHash: pending.previewHash,
-      } })
+      const data = { ...pending.draft, requestId, previewHash: pending.previewHash }
+      if (pending.images.length && !this.data.imageLimits) throw new Error('邮件图片设置已更新，请重新预览')
+      const result = pending.images.length && this.data.imageLimits
+        ? await mailImageRequest<{ message: string }>('/notifications', data, pending.images, this.data.imageLimits)
+        : await api<{ message: string }>('/notifications', { method: 'POST', data })
       forgetMailSubmission(key, requestId)
       if (!this.unloaded) {
         this.invalidate()
-        this.setData({ notice: result.message }, () => this.showFeedback())
+        this.setData({ notice: result.message, images: [] }, () => this.showFeedback())
       }
     } catch (error) {
       const rejected = error instanceof ApiError && [400, 403, 404, 409].includes(error.status)
@@ -299,7 +342,8 @@ Page({
     this.revision++
     this.historyVersion++
     const history = !this.data.history
-    this.setData({ history, historyBusy: false })
+    this.clearSentFiles()
+    this.setData({ history, historyBusy: false, sentDetail: null, sentPreview: false })
     if (history) return this.loadHistory(1)
   },
   async loadHistory(page: number) {
@@ -316,5 +360,53 @@ Page({
     if (this.data.historyBusy) return
     const delta = Number(event.currentTarget.dataset.delta)
     if (delta === 0 || (delta === -1 && this.data.page > 1) || (delta === 1 && this.data.more)) return this.loadHistory(this.data.page + delta)
+  },
+
+  clearSentFiles() {
+    const files = this.sentFiles
+    if (!files) return
+    for (const path of files.values()) discardApiTempFile(path)
+    files.clear()
+  },
+  async openSentMail(event: Tap) {
+    const id = routeParam(event.currentTarget.dataset.id)
+    if (!id || this.data.historyBusy || !this.data.history || !this.data.records.some(row => row.id === id)) return
+    const version = ++this.historyVersion
+    this.setData({ historyBusy: true, historyError: '' })
+    try {
+      const result = await api<SentMailDetail>('/notifications/' + id)
+      if (!this.unloaded && version === this.historyVersion) this.setData({ sentDetail: result })
+    } catch (error) {
+      if (!this.unloaded && version === this.historyVersion) this.setData({ historyError: messageOf(error) })
+    } finally { if (!this.unloaded && version === this.historyVersion) this.setData({ historyBusy: false }) }
+  },
+  closeSentMail() {
+    this.historyVersion++
+    this.clearSentFiles()
+    this.setData({ sentDetail: null, sentPreview: false, historyError: '', historyBusy: false })
+  },
+  async showSentImage(event: Tap) {
+    const index = Number(event.currentTarget.dataset.position)
+    const detail = this.data.sentDetail
+    const files = this.sentFiles
+    if (!files || !detail?.images?.some(item => item.position === index) || this.data.sentPreview || ![1, 2, 3, 4].includes(index)) return
+    const version = this.historyVersion
+    this.setData({ sentPreview: true, historyError: '' })
+    try {
+      let path = files.get(index)
+      if (!path) {
+        path = await downloadApiFile('/notifications/' + detail.id + '/images/' + index)
+        if (this.unloaded || version !== this.historyVersion) { discardApiTempFile(path); return }
+        files.set(index, path)
+      }
+      wx.previewImage({ urls: [path], fail: () => {
+        if (this.unloaded || version !== this.historyVersion) return
+        files.delete(index)
+        discardApiTempFile(path)
+        this.setData({ historyError: '图片预览失败，请重新打开' })
+      } })
+    } catch (error) {
+      if (!this.unloaded && version === this.historyVersion) this.setData({ historyError: messageOf(error) })
+    } finally { if (!this.unloaded && version === this.historyVersion) this.setData({ sentPreview: false }) }
   },
 })

@@ -1,8 +1,8 @@
 <skin-shell>
 <view class="page">
   <view class="page-heading row between">
-    <text class="title">队员管理</text>
-    <navigator wx:if="{{allowed}}" class="btn" url="/pages/member-edit/index?create=1">新增队员</navigator>
+    <text class="title grow">队员管理</text>
+    <navigator wx:if="{{allowed && canCreate}}" class="btn btn-compact" url="/pages/member-edit/index?create=1">新增队员</navigator>
   </view>
   <view wx:if="{{allowed}}" class="card filters">
     <input class="control" maxlength="60" value="{{search}}" placeholder="搜索姓名、账号、学号或组别" bindinput="search" confirm-type="search" />
@@ -11,8 +11,8 @@
     </view>
     <view class="row between">
       <text class="muted small">{{rows.length}} 人</text>
-      <picker range="{{memberCategories}}" range-key="label" value="{{category}}" bindchange="chooseCategory">
-        <view class="picker-value accent small" aria-role="button"><text>{{memberCategories[category].label}}</text><text class="chevron">›</text></view>
+      <picker class="member-category" range="{{memberCategories}}" range-key="label" value="{{category}}" bindchange="chooseCategory">
+        <view class="picker-value accent small" aria-role="button"><text class="wrap">{{memberCategories[category].label}}</text><text class="chevron">›</text></view>
       </picker>
     </view>
   </view>
@@ -23,7 +23,7 @@
       <navigator wx:for="{{rows}}" wx:key="id" class="row between tappable divided member-link" url="/pages/member-edit/index?id={{item.id}}">
         <view class="grow">
           <text class="strong wrap">{{item.displayName}}</text>
-          <text class="meta">{{item.username}} · {{item.identity}}{{item.orgUnit ? ' · ' + item.orgUnit : ''}}</text>
+          <text class="meta wrap">{{item.username}} · {{item.identity}}{{item.orgUnit ? ' · ' + item.orgUnit : ''}}</text>
         </view>
         <text class="pill {{item.tone}}">{{item.label}}</text>
         <text class="chevron">›</text>

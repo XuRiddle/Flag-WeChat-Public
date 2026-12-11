@@ -121,10 +121,11 @@
       <view wx:if="{{kind === 'TASK'}}" class="card">
         <view class="row between section-top"><text class="heading">出任务名单</text><text class="pill">已选 {{selectedCount}} 人</text></view>
         <view class="field"><input class="control" value="{{search}}" bindinput="searchMembers" placeholder="搜索姓名、账号或组别" disabled="{{busy}}" /></view>
-        <scroll-view wx:if="{{shownCandidates.length}}" class="candidate-list" scroll-y>
+        <scroll-view wx:if="{{shownCandidates.length}}" class="candidate-list {{shownCandidates.length > 4 ? 'candidate-list-scroll' : ''}}"
+          scroll-y="{{shownCandidates.length > 4}}">
           <button wx:for="{{shownCandidates}}" wx:key="id" class="candidate row between {{item.selected ? 'selected' : ''}}"
             data-id="{{item.id}}" bindtap="chooseCandidate" disabled="{{busy}}" aria-label="{{item.displayName}}{{item.selected ? '，已选' : '，未选'}}">
-            <view class="grow"><text class="strong">{{item.displayName}}</text><text class="meta">{{item.group}}</text></view>
+            <view class="grow"><text class="strong wrap">{{item.displayName}}</text><text class="meta wrap">{{item.group}}</text></view>
             <text class="selection-mark">{{item.selected ? '✓' : '＋'}}</text>
           </button>
         </scroll-view>
@@ -153,7 +154,7 @@
           </button>
           <view wx:if="{{expandedPreview === item.id}}" class="roster-preview">
             <view wx:for="{{previewMembers}}" wx:for-item="member" wx:key="id" class="divided row between">
-              <view class="grow"><text>{{member.displayName}}</text><text wx:if="{{member.reason}}" class="meta">{{member.reason}}</text></view>
+              <view class="grow"><text class="wrap">{{member.displayName}}</text><text wx:if="{{member.reason}}" class="meta wrap">{{member.reason}}</text></view>
               <text class="pill {{member.selected ? 'ok' : ''}}">{{member.selected ? '参加' : '未列入'}}</text>
             </view>
           </view>

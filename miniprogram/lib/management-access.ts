@@ -12,10 +12,14 @@ export function canReadReports(user: User | null) {
 }
 
 export function canManageMembers(user: User | null) {
-  return user?.role === 'admin'
+  return Boolean(user && user.role !== 'observer' && user.capabilities.includes('member.manage'))
+}
+
+export function canReadMembers(user: User | null) {
+  return Boolean(user && user.role !== 'observer' && (canManageMembers(user) || user.capabilities.includes('member.read.managed')))
 }
 
 export function canManageOrganization(user: User | null, status: string | undefined) {
-  return Boolean(user?.role === 'admin' && user.capabilities.includes('organization.structure.manage')
+  return Boolean(user && user.role !== 'observer' && user.capabilities.includes('organization.structure.manage')
     && (status === 'ACTIVE' || status === 'REVIEW'))
 }

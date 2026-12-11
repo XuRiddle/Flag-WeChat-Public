@@ -1,5 +1,6 @@
 import { api, requireUser } from '../../lib/api'
 import { memberLabel } from '../../lib/format'
+import { departmentTree, type Department } from '../../lib/organization'
 import type { VisitorOverview } from '../../lib/types'
 import { messageOf, type Input } from '../../lib/ui'
 
@@ -9,14 +10,16 @@ type Organization = {
   semester: { name: string } | null
   dutyGroups: { code: string; name: string }[]
   positionOptions: { code: string; name: string }[]
+  departments?: Department[]
   squadrons: Array<{ id: string; name: string; status: string; activeMemberCount: number }>
-  members: Array<{ id: string; displayName: string; memberType: string; dutyGroup: string | null; squadronName: string | null; positionCodes: string[] }>
+  members: Array<{ id: string; displayName: string; memberType: string; dutyGroup: string | null; primaryDepartmentId?: string | null; squadronName: string | null; positionCodes: string[] }>
 }
 
 Page({
   data: {
     loading: true, busy: false, ready: false, error: '', semester: '', search: '',
     squadrons: [] as Group[], squads: [] as Group[], members: [] as Person[], visible: [] as Person[],
+    departments: [] as ReturnType<typeof departmentTree>, canManageAppointments: false,
   },
 
   onShow() { return this.load() },
@@ -32,6 +35,7 @@ Page({
         const result = await api<VisitorOverview>('/visiting')
         this.setData({
           semester: result.semester?.name ?? '未设置学期', squadrons: result.squadrons, squads: result.squads,
+          departments: [], canManageAppointments: false,
           members: result.members.map((person, index) => ({
             key: String(index), name: person.displayName, identity: memberLabel(person.memberType),
             organization: [person.squadronName, ...person.squadNames].filter(Boolean).join(' · '),
@@ -42,14 +46,20 @@ Page({
         const result = await api<Organization>('/organization')
         const names = new Map(result.positionOptions.map(item => [item.code, item.name]))
         const groups = new Map(result.dutyGroups.map(item => [item.code, item.name]))
+        const departments = departmentTree(result.departments ?? []).filter(item => item.enabled)
+        const departmentsById = new Map(departments.map(item => [item.id, item.path]))
         this.setData({
           semester: result.semester?.name ?? '未设置学期', squads: [],
+          departments,
+          canManageAppointments: Boolean(result.departments && (user.systemAccessLevel === 'DEVELOPER'
+            || user.capabilities.includes('organization.structure.manage'))),
           squadrons: result.squadrons.filter(item => item.status === 'ACTIVE').map(item => ({
             id: item.id, name: item.name, memberCount: item.activeMemberCount,
           })),
           members: result.members.map(person => ({
             key: person.id, name: person.displayName, identity: memberLabel(person.memberType),
-            organization: [person.squadronName, groups.get(person.dutyGroup ?? '')].filter(Boolean).join(' · '),
+            organization: [person.squadronName, departmentsById.get(person.primaryDepartmentId ?? '') ?? groups.get(person.dutyGroup ?? '')]
+              .filter(Boolean).join(' · '),
             positions: person.positionCodes.map(code => names.get(code)).filter(Boolean).join('、'),
           })),
         })

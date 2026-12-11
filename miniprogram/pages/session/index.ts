@@ -6,8 +6,9 @@ import { confirmAction, feedback, messageOf, routeParam, type Input, type Number
 
 interface Participant {
   id: string; displayName: string; memberType: string; isMe?: boolean; orgUnit?: string | null
-  attendanceStatus?: string; hasApprovedLeave?: boolean; notes?: string | null
+  attendanceStatus?: string; hasApprovedLeave?: boolean; notes?: string | null; canEditAttendance?: boolean
 }
+interface ManagedSession extends Training { revision: number; canManageEntireAudience?: boolean; memberScopeLimited?: boolean }
 interface StatusOption { value: string; label: string }
 interface RosterMember extends Participant { roleLabel: string; currentLabel: string }
 interface Draft { status: string; label: string; notes: string; needsReview?: boolean }
@@ -33,7 +34,7 @@ function restoreDrafts(drafts: Record<string, Draft>, previous: RosterMember[], 
   for (const member of members) {
     const draft = drafts[member.id]
     const old = oldMembers.get(member.id)
-    if (!draft || !old) continue
+    if (!draft || !old || member.canEditAttendance === false) continue
     const changed = old.attendanceStatus !== member.attendanceStatus || old.hasApprovedLeave !== member.hasApprovedLeave
       || (old.notes ?? '') !== (member.notes ?? '') || old.memberType !== member.memberType
     result[member.id] = changed ? { ...draft, needsReview: true } : draft
@@ -44,10 +45,10 @@ function restoreDrafts(drafts: Record<string, Draft>, previous: RosterMember[], 
 Page({
   data: {
     id: '', requestedManaged: false, busy: false, loading: true, saving: false, error: '', actionError: '',
-    card: null as ScheduleCard | null, managed: false, editable: false, revision: 0, recordedCount: 0,
+    card: null as ScheduleCard | null, managed: false, editable: false, memberScopeLimited: false, revision: 0, recordedCount: 0,
     members: [] as RosterMember[], visible: [] as RosterMember[], options: [] as StatusOption[],
     categories, category: 'all' as Category, categoryLabel: '', categoryCount: 0, categoryDraftCount: 0, reviewCount: 0,
-    filter: 'ALL', search: '', leaveCount: 0, exceptionCount: 0, canRemind: false,
+    filter: 'ALL', search: '', leaveCount: 0, exceptionCount: 0, canRemind: false, canChangeSession: false,
     editingId: '', editOptions: [] as StatusOption[], editIndex: 0, editNotes: '',
     drafts: {} as Record<string, Draft>, draftCount: 0, overrides: 0, confirmed: false,
   },
@@ -76,24 +77,30 @@ Page({
       if (!user) return
       const id = this.data.id
       if (!id) throw new Error('场次链接无效')
-      const { read, write } = attendanceAccess(user)
+      const { read, write, editRecords } = attendanceAccess(user)
       const managed = this.data.requestedManaged || (!canReadSchedule(user) && read)
       let card: ScheduleCard
       let editable = false
+      let canChangeSession = false
+      let memberScopeLimited = false
       let recordedCount = 0
       let revision = 0
       let options: StatusOption[] = []
       let participants: Participant[]
       if (managed) {
         if (!read) throw new Error('当前账号无权查看场次考勤')
-        const result = await api<{ session: Training & { revision: number }; members: Participant[]; options: StatusOption[] }>('/attendance/sessions/' + id)
+        const result = await api<{ session: ManagedSession; members: Participant[]; options: StatusOption[] }>('/attendance/sessions/' + id)
         card = scheduleCard(result.session)
         recordedCount = result.session.recordedCount ?? 0
+        memberScopeLimited = result.session.memberScopeLimited === true
         revision = result.session.revision
         options = result.options
         participants = result.members
-        editable = write && Number.isInteger(revision) && ['ACTIVE', 'REVIEW'].includes(card.semesterStatus ?? '')
+        editable = editRecords && participants.some(member => member.canEditAttendance !== false)
+          && Number.isInteger(revision) && ['ACTIVE', 'REVIEW'].includes(card.semesterStatus ?? '')
           && card.sessionStatus !== 'FINALIZED' && card.sessionStatus !== 'CANCELLED'
+        canChangeSession = write && result.session.canManageEntireAudience !== false
+          && ['ACTIVE', 'REVIEW'].includes(card.semesterStatus ?? '') && card.sessionStatus !== 'FINALIZED'
       } else {
         const result = await api<Training & { participants: Participant[] }>('/training-schedule/' + id)
         card = scheduleCard(result)
@@ -106,9 +113,9 @@ Page({
       }))
       const drafts = keepDrafts && editable ? restoreDrafts(this.data.drafts, this.data.members, members) : {}
       const removedCount = keepDrafts ? Object.keys(this.data.drafts).length - Object.keys(drafts).length : 0
-      const canRemind = editable && ['OPEN', 'PLANNED'].includes(card.sessionStatus) && card.sessionDate >= chinaDate()
+      const canRemind = canChangeSession && editable && ['OPEN', 'PLANNED'].includes(card.sessionStatus) && card.sessionDate >= chinaDate()
       this.setData({
-        managed, card, options, editable, members, recordedCount, revision, canRemind,
+        managed, card, options, editable, memberScopeLimited, members, recordedCount, revision, canRemind, canChangeSession,
         category: managed && card.kind === 'TRAINING' ? this.data.category : 'all',
         editingId: '', drafts, confirmed: false,
         actionError: removedCount ? removedCount + ' 人已无法登记，其待保存修改已移除。' : '',
@@ -119,6 +126,11 @@ Page({
     } finally {
       this.setData({ loading: false, busy: false })
     }
+  },
+  sessionChanged(event: WechatMiniprogram.CustomEvent<{ erased: boolean }>) {
+    if (!event.detail.erased) return this.load()
+    const kind = this.data.card?.kind === 'TASK' ? 'TASK' : 'TRAINING'
+    wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/attendance-manage/index?kind=' + kind }) })
   },
 
   chooseFilter(event: Tap) { this.setData({ filter: event.currentTarget.dataset.filter }); this.filterRoster() },
@@ -135,7 +147,7 @@ Page({
     const { members, category, filter, search, drafts } = this.data
     const key = search.trim()
     const roster = membersInCategory(members, category)
-    const selected = roster.filter(person => drafts[person.id])
+    const selected = roster.filter(person => person.canEditAttendance !== false && drafts[person.id])
     const statusOf = (member: RosterMember) => drafts[member.id]?.status ?? member.attendanceStatus ?? ''
     const isException = (status: string) => Boolean(status && status !== 'PRESENT' && !leaveStatuses.has(status))
     const visible = roster.filter(person => {
@@ -163,7 +175,7 @@ Page({
       return
     }
     const member = this.data.members.find(person => person.id === id)
-    if (!member) return
+    if (!member || member.canEditAttendance === false) return
     const editOptions = [emptyChoice, ...this.data.options.filter(item => (item.value !== 'LEAVE_APPROVED' || member.hasApprovedLeave)
       && (this.data.card?.kind === 'TRAINING' || !['LEAVE_PERSONAL', 'LEAVE_SICK'].includes(item.value)))]
     const draft = this.data.drafts[id]
@@ -209,11 +221,11 @@ Page({
   async saveRecords() {
     const { editable, confirmed, categoryDraftCount, reviewCount, members, category, drafts, id, revision, busy, saving } = this.data
     if (!editable || !confirmed || !categoryDraftCount || reviewCount || busy || saving) return
+    const records = membersInCategory(members, category).filter(person => person.canEditAttendance !== false && drafts[person.id])
+      .map(({ id: userId }) => ({ userId, status: drafts[userId].status, notes: drafts[userId].notes.trim() }))
+    if (!records.length) return
     this.setData({ saving: true, actionError: '' })
     try {
-      const records = membersInCategory(members, category).filter(person => drafts[person.id]).map(({ id: userId }) => ({
-        userId, status: drafts[userId].status, notes: drafts[userId].notes.trim(),
-      }))
       const result = await api<{ message: string }>('/attendance/sessions/' + id + '/records', {
         method: 'PUT', data: { records, expectedRevision: revision },
       })

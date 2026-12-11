@@ -9,11 +9,12 @@
     <navigator class="btn grow" url="/pages/leave/index">训练请假</navigator>
   </view>
 
-  <view wx:if="{{ready}}" class="card week-card">
+  <view wx:if="{{ready}}" class="card week-card snowman-perch">
+    <module-snowman wx:if="{{snowman.slot === 'calendar'}}" variant="{{snowman.variant}}" />
     <view class="row between week-header">
       <button class="link-btn week-arrow" data-delta="-7" bindtap="moveWeek" disabled="{{busy || !canGoBack}}" aria-label="上一周">‹</button>
-      <picker mode="date" start="{{canFilterMine ? today : ''}}" value="{{selectedDay || from}}" bindchange="jumpDay" disabled="{{busy}}">
-        <view class="week-label">{{weekLabel}} <text class="muted small">⌄</text></view>
+      <picker class="grow" mode="date" start="{{canFilterMine ? today : ''}}" value="{{selectedDay || from}}" bindchange="jumpDay" disabled="{{busy}}">
+        <view class="week-label"><text>{{weekLabel}}</text><text class="muted small shrink-none">⌄</text></view>
       </picker>
       <button class="link-btn week-arrow" data-delta="7" bindtap="moveWeek" disabled="{{busy}}" aria-label="下一周">›</button>
     </view>
@@ -36,7 +37,8 @@
     <text class="strong grow">训练与任务考勤</text><text class="chevron">›</text>
   </navigator>
 
-  <view wx:if="{{ready}}" class="segments">
+  <view wx:if="{{ready}}" class="segments snowman-perch">
+    <module-snowman wx:if="{{snowman.slot === 'filter'}}" variant="{{snowman.variant}}" />
     <button class="segment {{kind === 'ALL' ? 'active' : ''}}" data-kind="ALL" bindtap="changeKind">全部</button>
     <button class="segment {{kind === 'TRAINING' ? 'active' : ''}}" data-kind="TRAINING" bindtap="changeKind">训练</button>
     <button class="segment {{kind === 'TASK' ? 'active' : ''}}" data-kind="TASK" bindtap="changeKind">任务</button>
@@ -56,16 +58,16 @@
               <text class="strong grow wrap">{{item.name}}</text>
               <text class="pill kind-pill">{{item.kindLabel}}</text>
             </view>
-            <text class="meta">{{item.timeLabel}}{{item.location ? ' · ' + item.location : ''}}</text>
+            <text class="meta wrap">{{item.timeLabel}}{{item.location ? ' · ' + item.location : ''}}</text>
             <view class="row between event-bottom">
-              <text class="muted small">{{item.audience}}{{item.isParticipant ? ' · 我参加' : ''}}</text>
+              <text class="muted small grow wrap">{{item.audience}}{{item.isParticipant ? ' · 我参加' : ''}}</text>
               <text wx:if="{{managed}}" class="pill {{item.tone}}">{{item.statusLabel}}</text>
               <text wx:else class="chevron">›</text>
             </view>
           </navigator>
           <view wx:else class="card agenda-event {{item.kind === 'TASK' ? 'is-task' : ''}}">
             <view class="row between row-start"><text class="strong grow wrap">{{item.name}}</text><text class="pill kind-pill">{{item.kindLabel}}</text></view>
-            <text class="meta">{{item.timeLabel}}{{item.location ? ' · ' + item.location : ''}}</text>
+            <text class="meta wrap">{{item.timeLabel}}{{item.location ? ' · ' + item.location : ''}}</text>
           </view>
         </block>
       </view>

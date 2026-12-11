@@ -5,14 +5,29 @@ handle @flagMini {
     route {
         uri strip_prefix /mini
         header >Cache-Control no-store
-        request_body {
+        @flagMiniMailImageBody {
+            method POST
+            path /api/notifications /api/notifications/preview
+            header_regexp Content-Type "(?i)^multipart/form-data(?:;|$)"
+        }
+        @flagMiniRegularBody {
+            not {
+                method POST
+                path /api/notifications /api/notifications/preview
+                header_regexp Content-Type "(?i)^multipart/form-data(?:;|$)"
+            }
+        }
+        request_body @flagMiniMailImageBody {
+            max_size 12MiB
+        }
+        request_body @flagMiniRegularBody {
             max_size 128KiB
         }
 
         @flagMiniPatch {
             method POST
             header X-HTTP-Method-Override PATCH
-            path_regexp "^/api/(?:auth/password|profile|(?:organization/)?members/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|leaves/(?:[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:review|cancel)|cancellation-requests/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/review)|assets/(?:loan-requests/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:review|dispatch|cancel)|return-requests/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/review))$"
+            path_regexp "^/api/(?:auth/password|profile|notifications/image-settings|developer/(?:seasonal-effects|login-appearance|christmas-decor|organization-schema/(?:departments/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|positions/[A-Z][A-Z0-9_]{0,39}))|semesters/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:activate|start-review|resume|close)|scoring/(?:config|training-config)/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|organization/members/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/appointments|(?:organization/)?members/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|leaves/(?:[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:review|cancel)|cancellation-requests/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/review)|assets/(?:loan-requests/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:review|dispatch|cancel)|return-requests/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/review))$"
         }
         reverse_proxy @flagMiniPatch api:3000 {
             method PATCH
@@ -25,11 +40,11 @@ handle @flagMini {
         @flagMiniBadOverride header X-HTTP-Method-Override *
         respond @flagMiniBadOverride 405
 
-        @flagMiniTemplateDelete {
+        @flagMiniDelete {
             method DELETE
-            path_regexp "^/api/notifications/templates/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+            path_regexp "^/api/(?:notifications/templates/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|attendance/sessions/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})$"
         }
-        reverse_proxy @flagMiniTemplateDelete api:3000 {
+        reverse_proxy @flagMiniDelete api:3000 {
             header_up X-Forwarded-For {remote_host}
             header_up X-Forwarded-Proto {scheme}
             header_up X-Forwarded-Host {host}
@@ -37,7 +52,7 @@ handle @flagMini {
 
         @flagMiniGet {
             method GET
-            path_regexp "^/api/(?:health|developer/overview|admin/audit-logs|notifications(?:/context|/remindable|/templates)?|auth/me|dashboard|visiting|organization|members|scoring/(?:summary|members/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/events)|participation-statistics(?:/task-assignment)?|profile|registration/options|calendar|training-schedule(?:/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})?|attendance/(?:mine|scheduling-context|task-candidates|sessions(?:/history|/cancelled|/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})?)|leaves(?:/training-options|/routing-context)?|inbox(?:/summary|/history)?|assets(?:/permissions|/loan-requests|/return-requests|/loans)?)$"
+            path_regexp "^/api/(?:health|public/(?:seasonal-effects|login-appearance|christmas-decor|organization-catalog)|organization/(?:catalog|appointments)|developer/(?:overview|seasonal-effects|login-appearance|christmas-decor|organization-schema)|admin/audit-logs|notifications(?:/context|/remindable|/templates|/image-settings|/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?:/images/[1-4])?)?|auth/me|dashboard|visiting|organization|members|semesters|reports/backup[.]json|scoring/(?:summary|config|training-config|members/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/events)|participation-statistics(?:/task-assignment)?|profile|registration/options|calendar|training-schedule(?:/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})?|attendance/(?:mine|scheduling-context|task-candidates|sessions(?:/history|/cancelled|/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?:/deletion-preview)?)?)|leaves(?:/training-options|/routing-context)?|inbox(?:/summary|/history)?|assets(?:/permissions|/loan-requests|/return-requests|/loans)?)$"
         }
         reverse_proxy @flagMiniGet api:3000 {
             header_up -X-HTTP-Method-Override
@@ -48,7 +63,7 @@ handle @flagMini {
 
         @flagMiniPost {
             method POST
-            path_regexp "^/api/(?:auth/login|notifications(?:/preview|/templates)?|members(?:/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:depart|reactivate))?|registration(?:/status|/revise)?|leaves(?:/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/cancellation-request)?|inbox/read(?:-all)?|assets/(?:loan-requests|loans/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:return-requests|return))|attendance/sessions(?:/preview|/batch-preview|/batch)?)$"
+            path_regexp "^/api/(?:auth/login|semesters|developer/organization-schema/(?:departments|positions)|notifications(?:/preview|/templates)?|members(?:/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:depart|reactivate))?|registration(?:/status|/revise)?|leaves(?:/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/cancellation-request)?|inbox/read(?:-all)?|assets/(?:loan-requests|loans/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/(?:return-requests|return))|attendance/sessions(?:/preview|/batch-preview|/batch|/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/cancel)?)$"
         }
         reverse_proxy @flagMiniPost api:3000 {
             header_up -X-HTTP-Method-Override

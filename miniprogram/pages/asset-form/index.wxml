@@ -22,9 +22,13 @@
               <text class="strong wrap">{{item.kind}} · {{item.label}}</text>
               <text class="meta">{{item.grouped ? '本类别需一次归还' : '最多 ' + item.max + ' 件'}}</text>
             </view>
-            <button class="link-btn" data-id="{{item.id}}" bindtap="remove" disabled="{{saving}}">移除</button>
+            <button class="link-btn shrink-none" data-id="{{item.id}}" bindtap="remove" disabled="{{saving}}">移除</button>
           </view>
-          <input class="control" type="number" maxlength="6" aria-label="数量" value="{{item.quantity}}" data-id="{{item.id}}" bindinput="quantity" disabled="{{saving || item.grouped}}" />
+          <view class="row">
+            <label class="small strong shrink-none" for="asset-quantity-{{index}}">数量</label>
+            <input id="asset-quantity-{{index}}" class="control grow" type="number" maxlength="6"
+              value="{{item.quantity}}" data-id="{{item.id}}" bindinput="quantity" disabled="{{saving || item.grouped}}" />
+          </view>
         </view>
       </view>
       <view wx:if="{{mode === 'borrow'}}" class="card">

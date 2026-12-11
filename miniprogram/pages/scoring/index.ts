@@ -1,15 +1,22 @@
 import { api, requireUser } from '../../lib/api'
 import { memberLabel, dateLabel } from '../../lib/format'
 import { canReadReports, scoringScope } from '../../lib/management-access'
-import { assignmentCounts, eventStatus, matchesMember, memberCategories, reportScopeLabel, rateLabel, trainingRate,
-  type AssignmentMember, type Report, type ReportMember, type ScoreEvent, type ScoreMember, type SemesterOption } from '../../lib/scoring'
+import { assignmentCounts, attendanceCell, eventStatus, matchesMember, memberCategories, reportScopeLabel, rateLabel, trainingRate,
+  type AssignmentMember, type AssignmentReport, type AssignmentSession, type Report, type ReportMember, type ScoreEvent, type ScoreMember, type SemesterOption } from '../../lib/scoring'
 import { messageOf, routeParam, type Input, type NumberPicker, type Tap } from '../../lib/ui'
 
 const tabs = [
   { value: 'score', label: '计分明细' },
   { value: 'statistics', label: '队员统计' },
-  { value: 'assignment', label: '任务参考' },
+  { value: 'assignment', label: '任务安排参考' },
 ]
+const assignmentModes = [
+  { value: 'TASK', label: '逐场任务' }, { value: 'TRAINING', label: '逐场训练' }, { value: 'SUMMARY', label: '队员汇总' },
+] as const
+type AssignmentMode = typeof assignmentModes[number]['value']
+const monthsAll = { value: '', label: '全部月份' }
+const rowLimit = 24
+const sessionLimit = 16
 const periods = [
   { value: '', label: '全部训练' }, { value: 'WEEKDAY', label: '工作日训练' },
   { value: 'WEEKEND', label: '周末集中训练' }, { value: 'SPECIAL', label: '专项训练' },
@@ -31,10 +38,13 @@ const byName = (a: { displayName: string; username: string }, b: { displayName: 
 type ScoreRow = ScoreMember & { identity: string; pending: boolean }
 type StatisticsRow = ReportMember & { identity: string; rate: number | null; rateText: string }
 type AssignmentRow = ReturnType<typeof assignmentCounts> & { identity: string; lastLabel: string; trainingRate: number | null; rateText: string; assignedShare: number }
+type MatrixRow = { id: string; name: string; identity: string; cells: Array<ReturnType<typeof attendanceCell> & { id: string }> }
+type MatrixColumn = { id: string; name: string; date: string; category: string }
 type EventRow = ScoreEvent & ReturnType<typeof eventStatus> & { date: string }
 type SwitchEvent = WechatMiniprogram.CustomEvent<{ value: boolean }>
 
 Page({
+  assignmentSessions: [] as AssignmentSession[],
   data: {
     loading: true, error: '', scoreScope: '', reportScope: '', tab: '', initialTab: '', tabs, request: 0, detailRequest: 0,
     search: '', category: 0, sort: 0, period: 0, size: 0, candidatesOnly: true,
@@ -43,6 +53,9 @@ Page({
     scores: [] as ScoreMember[], statistics: [] as ReportMember[], assignments: [] as AssignmentMember[],
     averageScore: 0, totalHours: 0,
     scoreRows: [] as ScoreRow[], statisticsRows: [] as StatisticsRow[], assignmentRows: [] as AssignmentRow[],
+    assignmentModes, assignmentMode: 'TASK' as AssignmentMode, supportsMatrix: false, assignmentCount: 0,
+    months: [monthsAll], monthIndex: 0, columns: [] as MatrixColumn[], matrix: [] as MatrixRow[],
+    rowPage: 0, rowPages: 1, sessionPage: 0, sessionPages: 1, sessionCount: 0,
     selected: null as ScoreRow | null, events: [] as EventRow[], eventRows: [] as EventRow[],
     eventFilter: '', eventLoading: false, eventError: '',
   },
@@ -82,9 +95,11 @@ Page({
     const { tab, semesterId } = this.data
     if (!tab) return
     const request = this.data.request + 1
+    this.assignmentSessions = []
     this.setData({
       request, loading: true, error: '', semesterName: '', activeSemester: false,
       scores: [], statistics: [], assignments: [], scoreRows: [], statisticsRows: [], assignmentRows: [],
+      columns: [], matrix: [], assignmentCount: 0, sessionCount: 0, rowPage: 0, sessionPage: 0,
       sorts: tab === 'score' ? scoreSort : tab === 'statistics' ? statisticsSort : assignmentSort,
     })
     try {
@@ -102,14 +117,19 @@ Page({
         const query = semesterId ? '?semesterId=' + encodeURIComponent(semesterId) : ''
         const result = tab === 'statistics'
           ? await api<Report<ReportMember>>('/participation-statistics' + query)
-          : await api<Report<AssignmentMember>>('/participation-statistics/task-assignment' + query)
+          : await api<AssignmentReport>('/participation-statistics/task-assignment' + query)
         if (this.data.request !== request) return
         const semesterIndex = result.semesters.findIndex(item => item.id === result.semesterId)
         const semester = result.semesters[semesterIndex]
         this.setData({ semesters: result.semesters, semesterId: result.semesterId ?? '', semesterIndex: Math.max(0, semesterIndex),
           semesterName: semester?.name ?? '', activeSemester: Boolean(semester?.isActive) })
         if (tab === 'statistics') this.setData({ statistics: result.members as ReportMember[] })
-        else this.setData({ assignments: result.members as AssignmentMember[] })
+        else {
+          const assignment = result as AssignmentReport
+          const supportsMatrix = Array.isArray(assignment.sessions)
+          this.assignmentSessions = assignment.sessions ?? []
+          this.setData({ assignments: assignment.members, supportsMatrix })
+        }
       }
       this.applyFilters()
     } catch (error) {
@@ -129,7 +149,7 @@ Page({
   chooseSemester(event: NumberPicker) {
     const semester = this.data.semesters[Number(event.detail.value)]
     if (!semester || semester.id === this.data.semesterId) return
-    this.setData({ semesterId: semester.id })
+    this.setData({ semesterId: semester.id, monthIndex: 0 })
     return this.load()
   },
 
@@ -139,12 +159,39 @@ Page({
   choosePeriod(event: NumberPicker) { this.setData({ period: Number(event.detail.value) }); this.applyFilters() },
   chooseSize(event: NumberPicker) { this.setData({ size: Number(event.detail.value) }); this.applyFilters() },
   toggleCandidates(event: SwitchEvent) { this.setData({ candidatesOnly: event.detail.value }); this.applyFilters() },
+  chooseAssignmentMode(event: Tap) {
+    const entry = assignmentModes.find(item => item.value === event.currentTarget.dataset.value)
+    if (!entry || this.data.assignmentMode === entry.value) return
+    this.setData({ assignmentMode: entry.value, monthIndex: 0 })
+    this.applyFilters()
+  },
+  chooseMonth(event: NumberPicker) {
+    this.setData({ monthIndex: Number(event.detail.value) })
+    this.applyFilters()
+  },
+  turnMatrixPage(event: Tap) {
+    const { axis, step } = event.currentTarget.dataset
+    const direction = Number(step)
+    if (![-1, 1].includes(direction)) return
+    const { rowPage, sessionPage, rowPages, sessionPages } = this.data
+    if (axis === 'row' && rowPage + direction >= 0 && rowPage + direction < rowPages) this.setData({ rowPage: rowPage + direction })
+    else if (axis === 'session' && sessionPage + direction >= 0 && sessionPage + direction < sessionPages) this.setData({ sessionPage: sessionPage + direction })
+    else return
+    this.applyFilters(false)
+  },
+  showAttendanceCell(event: Tap) {
+    const { member, session } = event.currentTarget.dataset
+    const row = this.data.matrix.find(item => item.id === member)
+    const column = this.data.columns.find(item => item.id === session)
+    const cell = row?.cells.find(item => item.id === session)
+    if (row && column && cell?.detail) wx.showModal({ title: row.name + ' · ' + cell.label, content: column.date + '\n' + column.name + '\n' + cell.detail, showCancel: false })
+  },
   resetFilters() {
-    this.setData({ search: '', category: 0, sort: 0, period: 0, size: 0, candidatesOnly: true })
+    this.setData({ search: '', category: 0, sort: 0, period: 0, size: 0, candidatesOnly: true, monthIndex: 0 })
     this.applyFilters()
   },
 
-  applyFilters() {
+  applyFilters(resetPage = true) {
     const { tab, search, category, sort, activeSemester, candidatesOnly, period, size } = this.data
     const matches = (member: ScoreMember | ReportMember | AssignmentMember) =>
       matchesMember(member, search, memberCategories[category]?.value ?? '')
@@ -167,8 +214,13 @@ Page({
       const assignmentRows = this.data.assignments.filter(matches)
         .filter(item => !activeSemester || !candidatesOnly || item.taskCandidate)
         .map(item => assignmentCounts(item, periods[period]?.value ?? '', taskSizes[size]?.value ?? ''))
-      const rank = (item: ReturnType<typeof assignmentCounts>) => [item.total, item.assigned, item.attended][sort]
+      const rank = (item: ReturnType<typeof assignmentCounts>) => [item.total, item.assigned, item.attended][sort] ?? item.total
       assignmentRows.sort((a, b) => rank(a) - rank(b) || a.attended - b.attended || a.assigned - b.assigned || byName(a, b))
+      this.setData({ assignmentCount: assignmentRows.length })
+      if (this.data.supportsMatrix && this.data.assignmentMode !== 'SUMMARY') {
+        this.renderMatrix(assignmentRows, resetPage)
+        return
+      }
       const maxAssigned = Math.max(1, ...assignmentRows.map(item => item.assigned))
       this.setData({ assignmentRows: assignmentRows.map(item => {
         const rate = trainingRate(item.attendance.attended, item.attendance.recorded)
@@ -176,6 +228,34 @@ Page({
           trainingRate: rate, rateText: rateLabel(rate), assignedShare: item.assigned / maxAssigned * 100 }
       }) })
     }
+  },
+
+  renderMatrix(members: AssignmentMember[], resetPage: boolean) {
+    const { assignmentMode, monthIndex, period, size } = this.data
+    const categories = assignmentMode === 'TASK' ? taskSizes : periods
+    const category = categories[assignmentMode === 'TASK' ? size : period]?.value
+    const allSessions: AssignmentSession[] = this.assignmentSessions
+    const sessions = allSessions.filter(item => item.kind === assignmentMode)
+    const monthValues = [...new Set(sessions.map(item => item.date.slice(0, 7)))].sort().reverse()
+    const months = [monthsAll, ...monthValues.map(value => ({ value, label: value.slice(0, 4) + '年' + Number(value.slice(5)) + '月' }))]
+    const wantedMonth = this.data.months[monthIndex]?.value
+    const selectedMonth = months.find(item => item.value === wantedMonth) ?? monthsAll
+    const scoped = sessions.filter(item => (!category || item.category === category) && item.date.startsWith(selectedMonth.value))
+    const rowPages = Math.max(1, Math.ceil(members.length / rowLimit))
+    const sessionPages = Math.max(1, Math.ceil(scoped.length / sessionLimit))
+    const rowPage = resetPage ? 0 : Math.min(this.data.rowPage, rowPages - 1)
+    const sessionPage = resetPage ? 0 : Math.min(this.data.sessionPage, sessionPages - 1)
+    const visible = scoped.slice(sessionPage * sessionLimit, (sessionPage + 1) * sessionLimit)
+    const columns = visible.map(item => ({
+      id: item.id, name: item.name, date: dateLabel(item.date) + (item.time ? ' ' + item.time : ''),
+      category: categories.find(option => option.value === item.category)?.label ?? '',
+    }))
+    const matrix = members.slice(rowPage * rowLimit, (rowPage + 1) * rowLimit).map(member => ({
+      id: member.id, name: member.displayName, identity: memberLabel(member.memberType),
+      cells: visible.map(item => ({ id: item.id, ...attendanceCell(item.attendance[member.id]) })),
+    }))
+    this.setData({ months, monthIndex: Math.max(0, months.indexOf(selectedMonth)), columns, matrix, assignmentRows: [],
+      rowPage, rowPages, sessionPage, sessionPages, sessionCount: scoped.length })
   },
 
   openScore(event: Tap) {

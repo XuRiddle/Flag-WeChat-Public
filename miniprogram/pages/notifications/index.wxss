@@ -1,8 +1,8 @@
 .mail-members { height: 440rpx; }
-.mail-member {
-  width: 100%;
+button.mail-member {
+  margin: 0;
   padding: 18rpx 0;
-  min-height: 84rpx;
+  min-height: 88rpx;
   border-bottom: 1rpx solid var(--flag-divider);
   background: transparent;
   color: var(--flag-ink);
@@ -10,5 +10,8 @@
   font-size: 26rpx;
   line-height: 1.5;
 }
-.mail-member > text:last-child { flex-shrink: 0; }
-.card > .field:first-of-type { margin-top: 12rpx; }
+.mail-recipient-heading { margin-bottom: 12rpx; }
+.mail-photo { flex: none; width: 88rpx; height: 88rpx; border-radius: 10rpx; background: var(--flag-subtle); }
+.mail-attachments { margin-top: 14rpx; }
+.mail-photos { flex-wrap: wrap; margin-top: 14rpx; }
+.mail-body { white-space: pre-wrap; }

@@ -2,7 +2,7 @@
 <view class="page">
   <view class="row between page-heading">
     <text class="title grow">训练请假</text>
-    <navigator wx:if="{{loaded}}" class="btn btn-primary" url="/pages/leave-form/index">申请请假</navigator>
+    <navigator wx:if="{{loaded}}" class="btn btn-primary shrink-none" url="/pages/leave-form/index">申请请假</navigator>
   </view>
   <view wx:if="{{loaded}}" class="segments">
     <button class="segment {{!focus && tab === 'mine' ? 'active' : ''}}" data-tab="mine" bindtap="chooseTab">我的申请</button>
@@ -19,8 +19,8 @@
       </view>
       <text class="meta">{{item.date}} · {{item.typeLabel}}{{item.own ? '' : ' · ' + item.displayName}}</text>
       <text class="detail">{{item.reason}}</text>
-      <text wx:if="{{item.routingLabel}}" class="meta">{{item.routingLabel}}{{item.reviewers ? ' · ' + item.reviewers : ''}}</text>
-      <text wx:if="{{item.reviewNote}}" class="meta">审批说明 · {{item.reviewNote}}</text>
+      <text wx:if="{{item.routingLabel}}" class="meta wrap">{{item.routingLabel}}{{item.reviewers ? ' · ' + item.reviewers : ''}}</text>
+      <text wx:if="{{item.reviewNote}}" class="meta wrap">审批说明 · {{item.reviewNote}}</text>
       <navigator wx:if="{{item.own && !item.isHistory && item.status === 'PENDING'}}" class="link-btn" url="/pages/notifications/index?sourceType=LEAVE&sourceId={{item.id}}">邮件催办</navigator>
       <text wx:if="{{item.cancellationLabel}}" class="detail accent">销假 · {{item.cancellationLabel}}{{item.cancellationReviewNote ? ' · ' + item.cancellationReviewNote : ''}}</text>
       <view wx:if="{{item.canCancelDirectly || item.canRequestCancellation || item.canReview || item.canReviewCancellation}}" class="buttons">

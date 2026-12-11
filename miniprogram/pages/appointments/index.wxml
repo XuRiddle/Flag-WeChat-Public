@@ -1,0 +1,55 @@
+<skin-shell>
+  <view class="page">
+    <view class="page-heading"><text class="title">成员任职</text><text class="meta">{{semester}}</text></view>
+    <page-state loading="{{loading}}" error="{{error}}" bind:retry="load" />
+    <block wx:if="{{ready}}">
+      <view class="card">
+        <view class="field">
+          <text class="label">查找范围内的成员</text>
+          <input class="control" value="{{search}}" placeholder="姓名或账号" confirm-type="search" bindinput="editSearch" disabled="{{saving}}" />
+        </view>
+        <picker range="{{matches}}" range-key="label" value="{{memberIndex}}" bindchange="chooseMember" disabled="{{saving || matches.length <= 1}}">
+          <view class="control picker-value"><text class="grow wrap">{{member ? member.displayName : '请选择成员'}}</text><text class="chevron">›</text></view>
+        </picker>
+        <text wx:if="{{matches.length <= 1}}" class="meta">暂无匹配成员</text>
+      </view>
+      <view wx:if="{{member}}" class="card section">
+        <view class="field">
+          <text class="label">主部门</text>
+          <picker range="{{departments}}" range-key="label" value="{{primaryIndex}}" disabled="{{!canManage || saving || conflicted || member.role === 'observer'}}" bindchange="choosePrimary">
+            <view class="control picker-value"><text class="grow wrap">{{primaryLabel}}</text><text class="chevron">›</text></view>
+          </picker>
+        </view>
+        <view wx:if="{{secondary.length}}" class="field">
+          <text class="label">兼任部门</text>
+          <checkbox-group bindchange="chooseSecondary">
+            <label wx:for="{{secondary}}" wx:key="id" class="row divided">
+              <checkbox value="{{item.id}}" checked="{{item.checked}}" disabled="{{!canManage || saving || conflicted || item.required || member.role === 'observer'}}" color="#b7192e"/>
+              <view class="grow"><text class="wrap">{{item.label}}</text><text wx:if="{{item.required}}" class="meta">随当前职务归属</text></view>
+            </label>
+          </checkbox-group>
+        </view>
+        <view class="field">
+          <text class="label">职务</text>
+          <checkbox-group bindchange="choosePositions">
+            <label wx:for="{{positions}}" wx:key="code" class="row divided">
+              <checkbox value="{{item.code}}" checked="{{item.checked}}" disabled="{{!canManage || saving || conflicted || item.disabled || member.role === 'observer'}}" color="#b7192e"/>
+              <view class="grow">
+                <text class="wrap">{{item.name}}{{item.active ? '' : '（已停用）'}}</text>
+                <text wx:if="{{item.department}}" class="meta wrap">{{item.department}}</text>
+              </view>
+            </label>
+          </checkbox-group>
+        </view>
+        <view wx:if="{{member.appointments.length}}" class="section">
+          <text class="label">现有任职</text>
+          <text wx:for="{{member.appointments}}" wx:key="positionCode" class="meta detail wrap">{{item.positionName}}{{item.permanent ? ' · 长期任职' : ''}}</text>
+        </view>
+        <view wx:if="{{actionError}}" class="notice error section">{{actionError}}</view>
+        <button wx:if="{{conflicted}}" class="btn btn-full section" bindtap="load">重新读取目录和任职</button>
+        <button wx:elif="{{canManage && member.role !== 'observer'}}" class="btn btn-primary btn-full section" disabled="{{!dirty || saving}}" loading="{{saving}}" bindtap="save">保存任职</button>
+        <text wx:else class="meta">当前学期或账号仅可查看任职</text>
+      </view>
+    </block>
+  </view>
+</skin-shell>

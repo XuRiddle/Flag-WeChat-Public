@@ -1,5 +1,6 @@
 .identity { min-height: 152rpx; background: var(--flag-accent-tint); }
 .avatar { flex-shrink: 0; width: 86rpx; height: 86rpx; padding: 9rpx; border: 1rpx solid var(--flag-accent-line); border-radius: 18rpx; background: var(--flag-raised); }
+.avatar image { width: 100%; height: 100%; }
 .skin-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12rpx; margin-top: 18rpx; }
 .skin-choice {
   display: flex; align-items: center; gap: 8rpx;

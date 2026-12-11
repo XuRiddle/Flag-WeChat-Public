@@ -11,6 +11,8 @@ let sessionCheck: Promise<User> | null = null
 let redirectTarget = ''
 let loginNotice = ''
 
+export function hasSessionToken() { return Boolean(token) }
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message)
@@ -41,7 +43,9 @@ function errorMessage(body: unknown) {
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
-  data?: Record<string, unknown>
+  data?: Record<string, unknown> | ArrayBuffer
+  contentType?: string
+  timeout?: number
   public?: boolean
 }
 
@@ -54,7 +58,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   }
   const method = options.method ?? 'GET'
   const header: Record<string, string> = { Accept: 'application/json' }
-  if (options.data) header['Content-Type'] = 'application/json'
+  if (options.data) header['Content-Type'] = options.contentType ?? 'application/json'
   if (requestToken) header.Authorization = 'Bearer ' + requestToken
   if (method === 'PATCH') header['X-HTTP-Method-Override'] = 'PATCH'
 
@@ -64,7 +68,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       method: method === 'PATCH' ? 'POST' : method,
       header,
       data: options.data,
-      timeout: 12000,
+      timeout: options.timeout ?? 12000,
       success(response) {
         if (requestToken && requestToken !== token) {
           reject(new ApiError('登录状态已更新，请重试', 401))
@@ -98,6 +102,35 @@ export async function login(username: string, password: string) {
   })
   setToken(result.accessToken)
   resetTo(result.mustChangePassword ? PASSWORD : HOME)
+}
+
+export function discardApiTempFile(path: string) {
+  if (path) wx.getFileSystemManager().unlink({ filePath: path })
+}
+
+export async function downloadApiFile(path: string, timeout = 12000): Promise<string> {
+  const requestToken = token
+  if (!requestToken) {
+    resetTo(LOGIN)
+    throw new ApiError('请先登录', 401)
+  }
+  const url = apiBase() + path
+  return new Promise((resolve, reject) => wx.downloadFile({
+    url, timeout, header: { Authorization: 'Bearer ' + requestToken },
+    success(result) {
+      if (requestToken !== token || result.statusCode !== 200 || !result.tempFilePath) {
+        discardApiTempFile(result.tempFilePath)
+        if (requestToken === token && result.statusCode === 401) {
+          setToken('')
+          resetTo(LOGIN)
+        }
+        reject(new ApiError(result.statusCode === 403 ? '当前账号无权下载此文件' : '文件下载失败', result.statusCode))
+        return
+      }
+      resolve(result.tempFilePath)
+    },
+    fail() { reject(new ApiError('文件下载失败，请检查网络和小程序下载合法域名', 0)) },
+  }))
 }
 
 function readSession() {

@@ -18,7 +18,7 @@
       <view class="row between stock-title tappable" data-id="{{item.id}}" bindtap="toggle">
         <view class="grow">
           <text class="strong wrap">{{item.name}}</text>
-          <text class="meta">{{item.usage}}</text>
+          <text class="meta wrap">{{item.usage}}</text>
         </view>
         <view class="stock-numbers">
           <text class="available">{{item.available}}</text><text class="muted fine"> / {{item.total}}</text>
@@ -33,7 +33,7 @@
             <text class="grow wrap">{{variant.label}}</text>
             <text class="small shrink-none">{{variant.available}} / {{variant.total}}</text>
           </view>
-          <text wx:for="{{variant.notes}}" wx:key="id" class="meta">{{item.content}}</text>
+          <text wx:for="{{variant.notes}}" wx:key="id" class="meta wrap">{{item.content}}</text>
           <navigator wx:if="{{variant.borrowable}}" class="link-btn variant-action" url="/pages/asset-form/index?variant={{variant.id}}">申请借用 ›</navigator>
         </view>
       </view>

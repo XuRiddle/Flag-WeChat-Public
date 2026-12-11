@@ -1,0 +1,2 @@
+:host { position: absolute; inset: 0; pointer-events: none; }
+.module-snowman { display: block; position: absolute; z-index: 1; top: -48rpx; right: 18rpx; width: 70rpx; height: 64rpx; pointer-events: none; }

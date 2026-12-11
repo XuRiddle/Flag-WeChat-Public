@@ -1,28 +1,37 @@
 <skin-shell>
 <view class="page">
-  <view class="page-heading"><text class="title">队伍概况</text><text class="meta">{{semester}}</text></view>
+  <view class="page-heading"><text class="title">队伍概况</text><text class="meta wrap">{{semester}}</text></view>
   <page-state loading="{{loading}}" error="{{error}}" bind:retry="load" />
   <block wx:if="{{ready}}">
-    <view wx:if="{{squadrons.length}}" class="card">
+    <view wx:if="{{departments.length}}" class="card section">
+      <view class="row between section-top">
+        <text class="heading grow">队伍架构</text>
+        <navigator wx:if="{{canManageAppointments}}" class="btn shrink-none" url="/pages/appointments/index">成员任职</navigator>
+      </view>
+      <view wx:for="{{departments}}" wx:key="id" class="row divided" style="padding-left:{{item.depth > 5 ? 110 : item.depth * 22}}rpx">
+        <text class="grow wrap">{{item.depth ? '↳ ' : ''}}{{item.name}}</text>
+      </view>
+    </view>
+    <view wx:if="{{squadrons.length}}" class="card {{departments.length ? 'section' : ''}}">
       <text class="heading section-top">中队</text>
       <view wx:for="{{squadrons}}" wx:key="id" class="row between divided">
-        <text class="grow wrap">{{item.name}}</text><text class="muted">{{item.memberCount}} 人</text>
+        <text class="grow wrap">{{item.name}}</text><text class="muted shrink-none">{{item.memberCount}} 人</text>
       </view>
     </view>
     <view wx:if="{{squads.length}}" class="card section">
       <text class="heading section-top">分队</text>
       <view wx:for="{{squads}}" wx:key="id" class="row between divided">
-        <text class="grow wrap">{{item.name}}</text><text class="muted">{{item.memberCount}} 人</text>
+        <text class="grow wrap">{{item.name}}</text><text class="muted shrink-none">{{item.memberCount}} 人</text>
       </view>
     </view>
     <view class="section">
       <view class="row between section-top"><text class="heading">队员名录</text><text class="muted small">{{visible.length}} 人</text></view>
-      <view class="field"><input class="control" maxlength="80" value="{{search}}" placeholder="搜索姓名、中队或职务" confirm-type="search" bindinput="editSearch" /></view>
+      <view class="field"><input class="control" aria-label="搜索队员" maxlength="80" value="{{search}}" placeholder="搜索姓名、部门、中队或职务" confirm-type="search" bindinput="editSearch" /></view>
       <view wx:if="{{!visible.length}}" class="card empty">暂无匹配的队员</view>
       <view wx:else class="list">
         <view wx:for="{{visible}}" wx:key="key" class="card">
           <view class="row between"><text class="strong grow wrap">{{item.name}}</text><text class="pill">{{item.identity}}</text></view>
-          <text wx:if="{{item.organization || item.positions}}" class="meta">{{item.organization}}{{item.organization && item.positions ? ' · ' : ''}}{{item.positions}}</text>
+          <text wx:if="{{item.organization || item.positions}}" class="meta wrap">{{item.organization}}{{item.organization && item.positions ? ' · ' : ''}}{{item.positions}}</text>
         </view>
       </view>
     </view>

@@ -1,0 +1,105 @@
+<skin-shell>
+  <view class="page">
+    <view class="page-heading"><text class="title">系统设置</text></view>
+    <view wx:if="{{allowed}}" class="settings-tabs">
+      <button wx:for="{{sections}}" wx:key="id" class="segment {{tab === item.id ? 'active' : ''}}" data-id="{{item.id}}" bindtap="chooseTab" disabled="{{saving}}">{{item.label}}</button>
+    </view>
+    <view wx:if="{{notice}}" class="notice ok section">{{notice}}</view>
+    <view wx:if="{{actionError}}" class="notice error section">{{actionError}}</view>
+    <page-state loading="{{loading}}" error="{{error}}" bind:retry="load" />
+    <block wx:if="{{allowed && !error && !loading}}">
+      <block wx:if="{{tab === 'archives'}}">
+        <button wx:if="{{!creating}}" class="btn btn-primary btn-full section" bindtap="toggleCreate" disabled="{{saving}}">创建学期</button>
+        <view wx:else class="card section">
+          <text class="heading section-top">新学期档案</text>
+          <view class="field"><text class="label">学期名称</text><input class="control" value="{{semesterDraft.name}}" maxlength="80" data-key="name" bindinput="editSemester" disabled="{{saving}}" /></view>
+          <view class="settings-grid">
+            <view class="field"><text class="label">开始日期</text>
+              <picker mode="date" value="{{semesterDraft.startsOn}}" data-key="startsOn" bindchange="editSemester" disabled="{{saving}}">
+                <view class="control picker-value"><text class="grow wrap">{{startLabel || '请选择'}}</text><text class="chevron">›</text></view>
+              </picker>
+            </view>
+            <view class="field"><text class="label">结束日期</text>
+              <picker mode="date" start="{{semesterDraft.startsOn}}" value="{{semesterDraft.endsOn}}" data-key="endsOn" bindchange="editSemester" disabled="{{saving}}">
+                <view class="control picker-value"><text class="grow wrap">{{endLabel || '请选择'}}</text><text class="chevron">›</text></view>
+              </picker>
+            </view>
+          </view>
+          <view class="field"><text class="label">全队满志愿时长（小时）</text><input class="control" type="digit" value="{{semesterDraft.baseHours}}" data-key="baseHours" bindinput="editSemester" disabled="{{saving}}" /></view>
+          <view class="row between field"><text class="grow wrap">复制当前学期队员名单和身份</text><switch class="shrink-none" checked="{{semesterDraft.copyCurrentMembers}}" data-key="copyCurrentMembers" bindchange="editSemester" disabled="{{saving}}" color="#b7192e" /></view>
+          <view class="row between field"><text>创建后立即启用</text><switch class="shrink-none" checked="{{semesterDraft.activate}}" data-key="activate" bindchange="editSemester" disabled="{{saving}}" color="#b7192e" /></view>
+          <view class="buttons section">
+            <button class="btn" bindtap="toggleCreate" disabled="{{saving}}">取消</button>
+            <button class="btn btn-primary" bindtap="createSemester" disabled="{{saving}}" loading="{{saving}}">创建学期</button>
+          </view>
+        </view>
+        <view class="list section">
+          <view wx:if="{{!archives.length}}" class="card empty">暂无学期档案</view>
+          <view wx:for="{{archives}}" wx:key="id" class="card">
+            <view class="row between row-start"><text class="heading grow wrap">{{item.name}}</text><text class="pill {{item.isActive ? 'ok' : ''}}">{{item.statusLabel}}{{item.isActive ? ' · 当前' : ''}}</text></view>
+            <text class="meta">{{item.dates}} · 满时长 {{item.baseHours}} 小时</text>
+            <view class="settings-grid field">
+              <text>队员 {{item.memberCount}} 人</text><text>场次 {{item.sessionCount}} 个</text>
+              <text>请假 {{item.leaveCount}} 条</text><text>计分流水 {{item.scoreEventCount}} 条</text>
+            </view>
+            <block wx:if="{{!creating}}">
+              <button wx:if="{{item.status === 'DRAFT'}}" class="btn btn-full" data-id="{{item.id}}" data-action="activate" bindtap="changeSemester" disabled="{{saving}}">启用此学期</button>
+              <button wx:elif="{{item.status === 'ACTIVE' && item.isActive}}" class="btn btn-full" data-id="{{item.id}}" data-action="start-review" bindtap="changeSemester" disabled="{{saving}}">进入结算复核</button>
+              <block wx:elif="{{item.status === 'REVIEW' && item.isActive}}">
+                <view wx:if="{{item.hasPending}}">
+                  <text class="detail">待审批请假 {{item.pendingLeaveCount}} 条 · 待审批销假 {{item.pendingCancellationCount}} 条 · 未封账场次 {{item.openSessionCount}} 个</text>
+                  <navigator wx:if="{{item.pendingLeaveCount || item.pendingCancellationCount}}" class="link-btn" url="/pages/leave/index">处理请假与销假 ›</navigator>
+                </view>
+                <view class="buttons field">
+                  <button class="btn" data-id="{{item.id}}" data-action="resume" bindtap="changeSemester" disabled="{{saving}}">退出复核</button>
+                  <button class="btn btn-danger" data-id="{{item.id}}" data-action="close" bindtap="changeSemester" disabled="{{saving || item.hasPending}}">完成封账</button>
+                </view>
+              </block>
+            </block>
+            <text wx:if="{{item.status === 'CLOSED'}}" class="meta">已锁定 {{item.finalizedMemberCount}} 人的最终结果</text>
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{tab === 'protection'}}">
+        <view class="card section">
+          <text class="heading">业务数据快照</text>
+          <text class="detail">包含账号资料、学期、请假、考勤、计分和物资记录。请保存到受保护的位置。</text>
+          <button wx:if="{{canExport}}" class="btn btn-primary btn-full field" bindtap="downloadSnapshot" disabled="{{saving}}" loading="{{saving}}">下载 JSON 快照</button>
+          <text wx:else class="meta">此账号没有业务数据导出权限</text>
+          <view wx:if="{{snapshotPath && canExport}}" class="field">
+            <text class="meta wrap">已下载 {{snapshotName}}</text>
+            <button class="btn btn-full" bindtap="shareSnapshot" disabled="{{saving}}">转发文件到聊天</button>
+          </view>
+        </view>
+        <view class="card section"><text class="heading">完整数据库备份</text><text class="detail">由部署端运行备份脚本，并保存到受保护的磁盘。</text></view>
+      </block>
+      <block wx:elif="{{form}}">
+        <view class="row between section">
+          <view class="grow"><text class="heading wrap">{{form.semester.name}}</text><text class="meta">{{form.semester.status === 'CLOSED' ? '已封账，配置只读' : form.dirty ? '修改尚未保存' : '当前学期设置'}}</text></view>
+          <button wx:if="{{form.dirty}}" class="link-btn" bindtap="discardPolicy" disabled="{{saving}}">放弃修改</button>
+        </view>
+        <view class="list section">
+          <view wx:for="{{form.groups}}" wx:for-item="group" wx:for-index="groupIndex" wx:key="label" class="card">
+            <button class="settings-group row between" data-index="{{groupIndex}}" bindtap="toggleGroup" aria-expanded="{{openGroups[groupIndex]}}"><text class="strong grow wrap">{{group.label}}</text><text class="chevron">{{openGroups[groupIndex] ? '⌃' : '⌄'}}</text></button>
+            <block wx:if="{{openGroups[groupIndex]}}">
+              <block wx:for="{{group.fields}}" wx:for-item="field" wx:key="key">
+                <view wx:if="{{field.type === 'switch'}}" class="row between field">
+                  <text class="grow wrap">{{field.label}}</text><switch class="shrink-none" checked="{{form.values[field.key]}}" data-key="{{field.key}}" bindchange="editPolicy" disabled="{{saving || form.semester.status === 'CLOSED'}}" color="#b7192e" />
+                </view>
+                <view wx:else class="field">
+                  <text class="label">{{field.label}}</text>
+                  <picker wx:if="{{field.type === 'time'}}" mode="time" value="{{form.values[field.key]}}" data-key="{{field.key}}" bindchange="editPolicy" disabled="{{saving || form.semester.status === 'CLOSED'}}">
+                    <view class="control picker-value"><text>{{form.values[field.key]}}</text><text class="chevron">›</text></view>
+                  </picker>
+                  <input wx:else class="control" type="{{field.type}}" value="{{form.values[field.key]}}" data-key="{{field.key}}" maxlength="{{field.type === 'text' ? 120 : 12}}" bindinput="editPolicy" disabled="{{saving || form.semester.status === 'CLOSED'}}" />
+                </view>
+              </block>
+            </block>
+          </view>
+        </view>
+        <button wx:if="{{conflict}}" class="btn btn-full section" bindtap="load">重新读取并保留修改</button>
+        <button wx:else class="btn btn-primary btn-full section" bindtap="savePolicy" disabled="{{!form.dirty || saving || form.semester.status === 'CLOSED'}}" loading="{{saving}}">保存设置</button>
+      </block>
+    </block>
+  </view>
+</skin-shell>

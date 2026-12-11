@@ -6,6 +6,7 @@ export interface User {
   memberType: string
   orgUnit: string | null
   capabilities: string[]
+  globalCapabilities?: string[]
   systemAccessLevel?: 'TEAM' | 'DEVELOPER'
   mustChangePassword?: boolean
 }

@@ -26,10 +26,10 @@
       </view>
       <view class="row filter-options">
         <picker class="grow" range="{{categories}}" value="{{category}}" bindchange="setCategory">
-          <view class="control picker-value"><text>{{categories[category]}}</text><text class="chevron">›</text></view>
+          <view class="control picker-value"><text class="grow wrap">{{categories[category]}}</text><text class="chevron">›</text></view>
         </picker>
         <picker wx:if="{{kind === 'TRAINING'}}" class="grow" range="{{scopes}}" value="{{scope}}" bindchange="setScope">
-          <view class="control picker-value"><text class="wrap">{{scopes[scope]}}</text><text class="chevron">›</text></view>
+          <view class="control picker-value"><text class="grow wrap">{{scopes[scope]}}</text><text class="chevron">›</text></view>
         </picker>
       </view>
       <button class="link-btn filter-reset" bindtap="resetFilters">清除筛选</button>
@@ -43,10 +43,10 @@
       <view class="row between row-start"><text class="strong grow wrap">{{item.name}}</text><text class="pill {{item.tone}}">{{item.statusLabel}}</text></view>
       <text class="meta">{{item.dayLabel}} · {{item.timeLabel}}</text>
       <view class="row between">
-        <text class="meta grow">{{item.kindLabel}} · {{item.audience}}{{item.semesterName ? ' · ' + item.semesterName : ''}}</text>
+        <text class="meta grow wrap">{{item.kindLabel}} · {{item.audience}}{{item.semesterName ? ' · ' + item.semesterName : ''}}</text>
         <text class="chevron">›</text>
       </view>
-      <text wx:if="{{source === 'cancelled' && item.cancellationReason}}" class="meta">取消原因 · {{item.cancellationReason}}</text>
+      <text wx:if="{{source === 'cancelled' && item.cancellationReason}}" class="meta wrap">取消原因 · {{item.cancellationReason}}</text>
     </navigator>
   </view>
 </view>

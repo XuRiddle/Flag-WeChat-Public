@@ -38,7 +38,7 @@
         </view>
       </scroll-view>
       <view class="row between month-detail">
-        <text class="small muted">{{monthDetail || '点选月份查看当月记录'}}</text>
+        <text class="small muted grow wrap">{{monthDetail || '点选月份查看当月记录'}}</text>
         <button wx:if="{{monthKey}}" class="link-btn" bindtap="chooseMonth">清除</button>
       </view>
     </view>

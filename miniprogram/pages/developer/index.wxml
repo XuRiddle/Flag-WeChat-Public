@@ -7,17 +7,32 @@
     </view>
     <view wx:if="{{allowed && tab === 'logs'}}" class="row field">
       <input class="control grow" aria-label="搜索操作日志" placeholder="搜索操作人、账号或摘要" value="{{search}}" bindinput="editSearch" confirm-type="search" bindconfirm="searchLogs" />
-      <button class="btn" bindtap="searchLogs">查找</button>
+      <button class="btn btn-compact" bindtap="searchLogs">查找</button>
     </view>
     <page-state loading="{{loading}}" error="{{error}}" empty="{{allowed && tab === 'logs' && !logs.length ? '没有符合条件的日志' : ''}}" bind:retry="load" />
     <block wx:if="{{allowed && !loading && !error}}">
       <view wx:if="{{tab === 'overview' && overview}}" class="list">
+        <navigator class="card row between tappable" url="/pages/organization-schema/index">
+          <text class="heading">队伍架构设置</text><text class="chevron">›</text>
+        </navigator>
+        <navigator class="card row between tappable" url="/pages/appointments/index">
+          <text class="heading">成员任职</text><text class="chevron">›</text>
+        </navigator>
+        <navigator class="card row between tappable" url="/pages/appearance/index?section=login">
+          <text class="heading">登录页外观</text><text class="chevron">›</text>
+        </navigator>
+        <navigator class="card row between tappable" url="/pages/appearance/index?section=seasonal">
+          <text class="heading">季节浮屏</text><text class="chevron">›</text>
+        </navigator>
+        <navigator class="card row between tappable" url="/pages/appearance/index?section=christmas">
+          <text class="heading">节日装饰</text><text class="chevron">›</text>
+        </navigator>
         <view class="card">
           <view class="row between"><text class="heading">服务状态</text><text class="pill {{overview.status === 'ok' ? 'ok' : 'warn'}}">{{overview.status === 'ok' ? '正常' : overview.status}}</text></view>
           <text class="detail">{{overview.service}}</text><text class="meta">核对时间 · {{updated}}</text>
         </view>
         <view class="card">
-          <text class="heading">{{overview.semester ? overview.semester.name : '暂无活动学期'}}</text>
+          <text class="heading wrap">{{overview.semester ? overview.semester.name : '暂无活动学期'}}</text>
           <text class="detail">待执行训练与任务 · {{overview.upcomingSessions}} 场</text>
           <text class="meta">当前账号队务权限 · {{overview.capabilityCount}} 项</text>
         </view>
@@ -29,8 +44,8 @@
       <view wx:elif="{{tab === 'logs' && logs.length}}" class="list">
         <text class="meta">共 {{total}} 条 · 第 {{page}} / {{pages}} 页</text>
         <view wx:for="{{logs}}" wx:key="id" class="card">
-          <text class="strong wrap">{{item.action}}</text><text class="meta">{{item.time}} · {{item.actor}}</text>
-          <text class="meta">对象 · {{item.entity}}</text><text wx:if="{{item.summary}}" class="detail wrap">{{item.summary}}</text>
+          <text class="strong wrap">{{item.action}}</text><text class="meta wrap">{{item.time}} · {{item.actor}}</text>
+          <text class="meta wrap">对象 · {{item.entity}}</text><text wx:if="{{item.summary}}" class="detail wrap">{{item.summary}}</text>
         </view>
         <view wx:if="{{pages > 1}}" class="buttons">
           <button class="btn" disabled="{{page <= 1}}" data-step="-1" bindtap="turnPage">上一页</button>

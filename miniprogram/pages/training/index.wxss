@@ -1,8 +1,11 @@
 .agenda-actions { margin: 0 0 20rpx; }
 .week-card { padding: 10rpx 10rpx 16rpx; margin-bottom: 20rpx; }
 .week-header { gap: 4rpx; }
-.week-label { font-size: 29rpx; font-weight: 650; color: var(--flag-accent-ink); white-space: nowrap; }
-.week-arrow { min-width: 76rpx; min-height: 76rpx; padding: 0; font-size: 42rpx; }
+.week-label {
+  display: flex; align-items: center; justify-content: center; gap: 8rpx; min-height: 88rpx;
+  font-size: 29rpx; font-weight: 650; color: var(--flag-accent-ink); text-align: center;
+}
+.week-header .week-arrow { flex: 0 0 88rpx; min-height: 88rpx; padding: 0; font-size: 42rpx; }
 .week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4rpx; }
 .calendar-day {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4rpx;

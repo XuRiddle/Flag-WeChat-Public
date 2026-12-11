@@ -1,0 +1,7 @@
+.department-list { display: flex; flex-direction: column; gap: 10rpx; }
+button.department-option { justify-content: flex-start; text-align: left; }
+button.department-depth-1 { padding-left: 44rpx; }
+button.department-depth-2 { padding-left: 64rpx; }
+button.department-depth-3 { padding-left: 84rpx; }
+button.department-depth-4 { padding-left: 104rpx; }
+.grant-controls { margin-top: 12rpx; }

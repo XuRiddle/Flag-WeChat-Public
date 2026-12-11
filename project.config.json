@@ -22,7 +22,7 @@
   "condition": {},
   "packOptions": {
     "ignore": [],
-    "include": [{ "type": "suffix", "value": ".png" }]
+    "include": [{ "type": "suffix", "value": ".jpg" }, { "type": "suffix", "value": ".png" }, { "type": "folder", "value": "assets/christmas" }]
   },
   "editorSetting": {
     "tabIndent": "insertSpaces",

@@ -6,24 +6,30 @@
     <view class="stack">
       <view class="card">
         <text class="heading wrap">{{profile.displayName}}</text>
-        <text class="meta">账号 · {{profile.username}}</text>
-        <text wx:if="{{profile.studentNo}}" class="meta">学号 · {{profile.studentNo}}</text>
+        <text class="meta wrap">账号 · {{profile.username}}</text>
+        <text wx:if="{{profile.studentNo}}" class="meta wrap">学号 · {{profile.studentNo}}</text>
         <text wx:if="{{profile.gradeLabel}}" class="meta">年级 · {{profile.gradeLabel}}</text>
       </view>
       <view wx:for="{{sections}}" wx:key="title" wx:for-item="group" class="card">
         <text class="heading section-top">{{group.title}}</text>
         <view wx:for="{{group.items}}" wx:key="key" wx:for-item="field" class="field">
           <text class="label">{{field.label}}{{field.unit ? '（' + field.unit + '）' : ''}}</text>
-          <picker wx:if="{{field.choices}}" range="{{field.choices}}" value="{{field.selection}}" range-key="label" data-key="{{field.key}}" bindchange="changeChoice" disabled="{{saving}}">
-            <view class="control picker-value"><text>{{field.display || '请选择'}}</text><text class="chevron">›</text></view>
+          <picker wx:if="{{field.choices}}" aria-label="{{field.label}}，{{field.display || '请选择'}}" range="{{field.choices}}" value="{{field.selection}}" range-key="label" data-key="{{field.key}}" bindchange="changeChoice" disabled="{{saving || (field.key === 'college' && collegeNeedsRefresh)}}">
+            <view class="control picker-value"><text class="grow wrap">{{field.display || '请选择'}}</text><text class="chevron">›</text></view>
           </picker>
-          <input wx:else class="control" type="{{field.range ? 'digit' : 'text'}}" maxlength="{{field.max || 8}}" value="{{field.value}}" data-key="{{field.key}}" bindinput="changeText" disabled="{{saving}}" />
+          <view wx:elif="{{field.key === 'phone' || field.key === 'email'}}" class="row">
+            <input class="control grow" aria-label="{{field.label}}" maxlength="{{field.max}}" value="{{field.value}}" data-key="{{field.key}}" bindinput="changeText" disabled="{{saving}}" />
+            <button class="btn shrink-none" aria-label="保存{{field.label}}" data-key="{{field.key}}" bindtap="saveContact" disabled="{{saving || !contactDirty[field.key]}}" loading="{{saving === field.key}}">保存</button>
+          </view>
+          <input wx:else class="control" aria-label="{{field.label}}{{field.unit ? '（' + field.unit + '）' : ''}}" type="{{field.range ? 'digit' : 'text'}}" maxlength="{{field.max || 8}}" value="{{field.value}}" data-key="{{field.key}}" bindinput="changeText" disabled="{{saving}}" />
+          <view wx:if="{{actionError && actionErrorTarget === field.key}}" class="notice error profile-field-feedback wrap" aria-live="polite">{{actionError}}</view>
+          <button wx:if="{{field.key === 'college' && collegeNeedsRefresh}}" class="btn btn-full profile-field-feedback" disabled="{{saving}}" loading="{{saving === 'college'}}" bindtap="refreshCollege">重新读取书院</button>
         </view>
       </view>
     </view>
-    <view wx:if="{{actionError}}" class="notice error section">{{actionError}}</view>
+    <view wx:if="{{actionError && actionErrorTarget === 'profile'}}" class="notice error section wrap" aria-live="polite">{{actionError}}</view>
     <view class="footer">
-      <button class="btn btn-primary btn-full" disabled="{{loading || saving || !dirty}}" loading="{{saving}}" bindtap="submit">保存资料</button>
+      <button class="btn btn-primary btn-full" disabled="{{loading || saving || !dirty}}" loading="{{saving === 'profile'}}" bindtap="submit">保存其余资料</button>
     </view>
   </block>
 </view>

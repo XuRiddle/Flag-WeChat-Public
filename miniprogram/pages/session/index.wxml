@@ -1,5 +1,5 @@
 <skin-shell>
-<view class="page {{draftCount ? 'with-roster-footer' : ''}}">
+<view class="page">
   <page-state wx:if="{{loading || error}}" loading="{{loading}}" error="{{error}}" bind:retry="refresh" />
   <block wx:elif="{{card}}">
     <view class="card">
@@ -16,14 +16,17 @@
       <text wx:else class="meta">保存考勤后可发送场次提醒</text>
     </block>
 
+    <session-actions wx:if="{{canChangeSession}}" session-id="{{card.id}}" is-task="{{card.kind === 'TASK'}}"
+      allow-cancel="{{card.sessionStatus !== 'CANCELLED'}}" disabled="{{draftCount || saving}}" bind:changed="sessionChanged" />
+
     <navigator wx:if="{{card.canApplyForLeave}}" class="btn btn-primary section" url="/pages/leave-form/index?sessionId={{card.id}}">申请本场请假</navigator>
     <navigator wx:elif="{{card.myLeaveId}}" class="btn section" url="/pages/leave/index?id={{card.myLeaveId}}">查看本场请假</navigator>
     <view wx:elif="{{card.leaveUnavailableReason}}" class="notice info section">{{card.leaveUnavailableReason}}</view>
 
     <view class="section" wx:if="{{card.sessionStatus !== 'CANCELLED'}}">
       <view class="row between section-top">
-        <text class="heading">{{managed ? '考勤名单' : '参加名单'}}</text>
-        <text class="small muted">{{categoryCount}} 人{{managed ? ' · 全场已登记 ' + recordedCount : ''}}</text>
+        <text class="heading shrink-none">{{managed ? '考勤名单' : '参加名单'}}</text>
+        <text class="small muted grow wrap roster-count">{{categoryCount}} 人{{managed ? (memberScopeLimited ? ' · 范围内已登记 ' : ' · 全场已登记 ') + recordedCount : ''}}</text>
       </view>
       <block wx:if="{{managed && members.length}}">
         <view wx:if="{{card.kind === 'TRAINING'}}" class="segments roster-categories">
@@ -42,19 +45,19 @@
       </block>
       <view wx:if="{{visible.length}}" class="card">
         <view wx:for="{{visible}}" wx:key="id" class="roster-entry divided">
-          <view class="row between {{editable ? 'roster-trigger' : ''}}" data-id="{{item.id}}" bindtap="openEditor">
+          <view class="row between {{editable && item.canEditAttendance !== false ? 'roster-trigger' : ''}}" data-id="{{item.id}}" bindtap="openEditor">
             <view class="grow">
-              <text class="strong">{{item.displayName}}</text>
-              <text class="meta">{{item.roleLabel}}</text>
+              <text class="strong wrap">{{item.displayName}}</text>
+              <text class="meta wrap">{{item.roleLabel}}</text>
               <text wx:if="{{item.hasApprovedLeave}}" class="meta accent">系统匹配了已批准请假</text>
             </view>
             <text wx:if="{{item.isMe}}" class="pill ok">本人</text>
-            <text wx:if="{{drafts[item.id]}}" class="pill warn">{{drafts[item.id].needsReview ? '待核对' : '待保存'}} · {{drafts[item.id].label}}</text>
-            <text wx:elif="{{item.currentLabel}}" class="pill roster-status">{{item.currentLabel}}</text>
-            <text wx:if="{{editable}}" class="chevron">{{editingId === item.id ? '⌃' : '›'}}</text>
+            <text wx:if="{{drafts[item.id]}}" class="pill warn roster-status wrap">{{drafts[item.id].needsReview ? '待核对' : '待保存'}} · {{drafts[item.id].label}}</text>
+            <text wx:elif="{{item.currentLabel}}" class="pill roster-status wrap">{{item.currentLabel}}</text>
+            <text wx:if="{{editable && item.canEditAttendance !== false}}" class="chevron">{{editingId === item.id ? '⌃' : '›'}}</text>
           </view>
-          <text wx:if="{{item.notes && editingId !== item.id}}" class="meta">备注 · {{item.notes}}</text>
-          <view wx:if="{{editable && editingId === item.id}}" class="roster-edit">
+          <text wx:if="{{item.notes && editingId !== item.id}}" class="meta wrap">备注 · {{item.notes}}</text>
+          <view wx:if="{{editable && item.canEditAttendance !== false && editingId === item.id}}" class="roster-edit">
             <view wx:if="{{drafts[item.id].needsReview}}" class="notice info">
               <text>名单或考勤已更新。当前状态为{{item.currentLabel}}，备注为{{item.notes || '空'}}。请重新选择状态并核对备注。</text>
               <button class="link-btn" bindtap="discardDraft" disabled="{{saving}}">放弃这条修改</button>
@@ -74,10 +77,10 @@
       <text wx:if="{{draftCount > categoryDraftCount}}" class="meta">其他类别还有 {{draftCount - categoryDraftCount}} 人待保存</text>
       <text wx:if="{{reviewCount}}" class="meta accent">请重新核对本类 {{reviewCount}} 人的修改</text>
       <text wx:if="{{overrides}}" class="meta">其中 {{overrides}} 人的登记状态和已批准请假不同</text>
-      <text wx:if="{{actionError}}" class="meta accent">{{actionError}}</text>
+      <text wx:if="{{actionError}}" class="meta accent wrap">{{actionError}}</text>
       <checkbox-group wx:if="{{categoryDraftCount}}" bindchange="confirm">
         <label class="row confirmation"><checkbox value="checked" color="#b7192e" checked="{{confirmed}}" disabled="{{saving || reviewCount > 0}}" />
-          <text>已核对本次登记的{{categoryLabel}} {{categoryDraftCount}} 人</text>
+          <text class="grow wrap">已核对本次登记的{{categoryLabel}} {{categoryDraftCount}} 人</text>
         </label>
       </checkbox-group>
       <button wx:if="{{categoryDraftCount}}" class="btn btn-primary btn-full" bindtap="saveRecords" loading="{{saving}}" disabled="{{saving || !confirmed || reviewCount > 0}}">保存{{categoryLabel}}考勤</button>

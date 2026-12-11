@@ -1,0 +1,44 @@
+:host { display: block; width: 100%; height: 100%; pointer-events: none; }
+.artwork-stack { position: relative; width: 100%; height: 100%; }
+.artwork-fallback, .artwork-layer-image, .artwork-layer {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  pointer-events: none;
+}
+.artwork-fallback, .artwork-layer { transition: opacity 220ms ease-out; }
+.artwork-layer { opacity: 0; }
+.artwork-ready .artwork-layer { opacity: 1; }
+.artwork-ready .artwork-fallback { opacity: 0; }
+.orbit-fallback {
+  background: radial-gradient(circle at 28% 36%, #ffe1a8 0 2rpx, transparent 4rpx),
+    radial-gradient(circle at 70% 61%, #ffbe85 0 2rpx, transparent 4rpx),
+    radial-gradient(circle at 79% 24%, #ffd59c 0 2rpx, transparent 4rpx),
+    radial-gradient(circle at 57% 75%, #ffe1a8 0 1rpx, transparent 3rpx);
+}
+.orbit-fallback::after {
+  position: absolute; inset: 31% 12% 39% 6%; content: ''; border-radius: 50%;
+  border-bottom: 3rpx solid #ffda966b; transform: rotate(-29deg);
+  box-shadow: 0 9rpx 0 -7rpx #ed9c6d90, 0 16rpx 0 -13rpx #ffc08d55;
+}
+.artwork-particles {
+  --particle-mask: linear-gradient(to right, transparent, #000 var(--particle-left-fade-end, 5%), #000 var(--particle-fade-start, 88%), transparent);
+  overflow: hidden;
+  -webkit-mask-image: var(--particle-mask);
+  mask-image: var(--particle-mask);
+}
+.artwork-particles .artwork-layer-image { left: var(--particle-left, 0%); right: auto; width: var(--particle-width, 110%); }
+.artwork-motion .artwork-ribbons { animation: artwork-ribbon-sway 5s ease-in-out infinite alternate; }
+.artwork-motion .orbit-fallback { animation: artwork-ribbon-sway 5s ease-in-out infinite alternate; }
+.artwork-motion .artwork-particles .artwork-layer-image { animation: artwork-particle-drift 6.4s ease-in-out infinite alternate; }
+@keyframes artwork-ribbon-sway {
+  from { transform: translate3d(-1.2%, 1%, 0) rotate(-2deg); }
+  to { transform: translate3d(1.8%, -1.4%, 0) rotate(2.4deg); }
+}
+@keyframes artwork-particle-drift {
+  from { transform: translate3d(-1%, 2%, 0) scale(.99); }
+  to { transform: translate3d(1.5%, -2.3%, 0) scale(1.025); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artwork-fallback, .artwork-layer { transition: none; }
+  .artwork-motion .artwork-ribbons, .artwork-motion .artwork-particles .artwork-layer-image { animation: none; }
+  .artwork-motion .orbit-fallback { animation: none; }
+}

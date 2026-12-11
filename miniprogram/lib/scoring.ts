@@ -23,6 +23,39 @@ export interface AssignmentMember extends MemberRow {
 }
 export interface Report<T> { semesters: SemesterOption[]; semesterId: string | null; members: T[] }
 
+export interface AssignmentSession {
+  id: string
+  name: string
+  kind: 'TASK' | 'TRAINING'
+  category: string
+  date: string
+  time: string | null
+  attendance: Partial<Record<string, string>>
+}
+
+// Older Flag releases only send the member summary.
+export interface AssignmentReport extends Report<AssignmentMember> { sessions?: AssignmentSession[] }
+
+const attendanceCells: Record<string, { label: string; detail: string; tone: string }> = {
+  PRESENT: { label: '出勤', detail: '正常出勤', tone: 'ok' },
+  EXPLAINED_LATE: { label: '迟到', detail: '说明情况后迟到', tone: 'warn' },
+  UNEXCUSED_LATE: { label: '迟到', detail: '无故迟到', tone: 'warn' },
+  EARLY_LEAVE: { label: '早退', detail: '早退', tone: 'warn' },
+  TASK_LATE: { label: '迟到', detail: '任务迟到', tone: 'warn' },
+  LEAVE_APPROVED: { label: '请假', detail: '已批准请假', tone: 'leave' },
+  LEAVE_PERSONAL: { label: '请假', detail: '事假', tone: 'leave' },
+  LEAVE_SICK: { label: '请假', detail: '病假', tone: 'leave' },
+  ABSENT: { label: '缺勤', detail: '缺勤', tone: 'bad' },
+  TASK_MISSED_DUE_TO_LATE: { label: '缺勤', detail: '因迟到缺席任务', tone: 'bad' },
+  PENDING: { label: '待出', detail: '已进任务名单，场次尚未开始', tone: 'pending' },
+  ASSIGNED: { label: '未登记', detail: '已进任务名单，暂无考勤记录', tone: 'pending' },
+}
+
+export function attendanceCell(status: string | undefined) {
+  if (!status) return { label: '—', detail: '', tone: '' }
+  return attendanceCells[status] ?? { label: '其他', detail: '其他已登记状态', tone: '' }
+}
+
 export interface ScoreEvent {
   id: string; eventType: string; points: number; description: string | null; occurredOn: string
   createdByName: string | null; reversed: boolean; isPending?: boolean

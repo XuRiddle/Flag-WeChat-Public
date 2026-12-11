@@ -49,6 +49,9 @@
         <button wx:for="{{tabs}}" wx:key="value" class="segment {{tab === item.value ? 'active' : ''}}"
           data-value="{{item.value}}" bindtap="chooseTab">{{item.label}}</button>
       </view>
+      <view wx:if="{{tab === 'assignment' && supportsMatrix}}" class="segments" aria-label="任务安排参考视图">
+        <button wx:for="{{assignmentModes}}" wx:key="value" class="segment {{assignmentMode === item.value ? 'active' : ''}}" data-value="{{item.value}}" bindtap="chooseAssignmentMode">{{item.label}}</button>
+      </view>
       <view wx:if="{{tab === 'score' && scores.length && !loading}}" class="card metrics score-overview">
         <view><text class="metric-number">{{averageScore}}</text><text class="meta">范围内平均分 · {{scores.length}} 人</text></view>
         <view><text class="metric-number">{{totalHours}}</text><text class="meta">预计总时长（小时）</text></view>
@@ -60,24 +63,27 @@
             data-index="{{index}}" bindtap="chooseCategory">{{item.label}}</button>
         </view>
         <view class="filter-grid">
-          <picker wx:if="{{tab !== 'score' && semesters.length}}" range="{{semesters}}" range-key="name" value="{{semesterIndex}}" disabled="{{loading}}" bindchange="chooseSemester">
-            <view class="control picker-value"><text>{{semesters[semesterIndex].name}}</text><text class="chevron">›</text></view>
+          <picker wx:if="{{tab !== 'score' && semesters.length}}" class="semester-filter" range="{{semesters}}" range-key="name" value="{{semesterIndex}}" disabled="{{loading}}" bindchange="chooseSemester">
+            <view class="control picker-value"><text class="grow wrap">{{semesters[semesterIndex].name}}</text><text class="chevron">›</text></view>
           </picker>
           <picker range="{{sorts}}" value="{{sort}}" bindchange="chooseSort">
             <view class="control picker-value"><text>{{sorts[sort]}}</text><text class="chevron">›</text></view>
           </picker>
-          <picker wx:if="{{tab === 'assignment'}}" range="{{periods}}" range-key="label" value="{{period}}" bindchange="choosePeriod">
+          <picker wx:if="{{tab === 'assignment' && (!supportsMatrix || assignmentMode !== 'TASK')}}" range="{{periods}}" range-key="label" value="{{period}}" bindchange="choosePeriod">
             <view class="control picker-value"><text>{{periods[period].label}}</text><text class="chevron">›</text></view>
           </picker>
-          <picker wx:if="{{tab === 'assignment'}}" range="{{taskSizes}}" range-key="label" value="{{size}}" bindchange="chooseSize">
+          <picker wx:if="{{tab === 'assignment' && (!supportsMatrix || assignmentMode !== 'TRAINING')}}" range="{{taskSizes}}" range-key="label" value="{{size}}" bindchange="chooseSize">
             <view class="control picker-value"><text>{{taskSizes[size].label}}</text><text class="chevron">›</text></view>
+          </picker>
+          <picker wx:if="{{tab === 'assignment' && supportsMatrix && assignmentMode !== 'SUMMARY'}}" range="{{months}}" range-key="label" value="{{monthIndex}}" bindchange="chooseMonth">
+            <view class="control picker-value"><text>{{months[monthIndex].label}}</text><text class="chevron">›</text></view>
           </picker>
         </view>
         <view wx:if="{{tab === 'assignment' && activeSemester}}" class="row between candidate"><text class="small strong">仅看参与任务安排的队员</text>
           <switch checked="{{candidatesOnly}}" bindchange="toggleCandidates" /></view>
         <view class="row between results">
-          <text class="muted small">名单 · {{tab === 'score' ? scoreRows.length : tab === 'statistics' ? statisticsRows.length : assignmentRows.length}} 人</text>
-          <button wx:if="{{search || category || sort || period || size || !candidatesOnly}}" class="link-btn" bindtap="resetFilters">清除筛选</button>
+          <text class="muted small">名单 · {{tab === 'score' ? scoreRows.length : tab === 'statistics' ? statisticsRows.length : assignmentCount}} 人</text>
+          <button wx:if="{{search || category || sort || period || size || monthIndex || !candidatesOnly}}" class="link-btn" bindtap="resetFilters">清除筛选</button>
         </view>
       </view>
     </view>
@@ -89,7 +95,7 @@
           <button wx:for="{{scoreRows}}" wx:key="id" class="score-row divided row between tappable" data-id="{{item.id}}" bindtap="openScore">
             <view class="grow">
               <text class="strong wrap">{{item.displayName}}</text>
-              <text class="meta">{{item.identity}}{{item.orgUnit ? ' · ' + item.orgUnit : ''}}</text>
+              <text class="meta wrap">{{item.identity}}{{item.orgUnit ? ' · ' + item.orgUnit : ''}}</text>
               <text wx:if="{{item.pending}}" class="meta">预加 {{item.pendingAddition}} / 预扣 {{item.pendingDeduction}}</text>
             </view>
             <view class="score-value"><text class="strong accent">{{item.score}} 分</text><text class="meta">{{item.volunteerHours}} 小时</text></view>
@@ -114,7 +120,40 @@
         </view>
       </block>
       <block wx:elif="{{tab === 'assignment'}}">
-        <view wx:if="{{!assignmentRows.length}}" class="card empty">暂无符合筛选条件的队员</view>
+        <view wx:if="{{!assignmentCount}}" class="card empty">暂无符合筛选条件的队员</view>
+        <block wx:elif="{{supportsMatrix && assignmentMode !== 'SUMMARY'}}">
+          <view wx:if="{{!columns.length}}" class="card empty">暂无符合筛选条件的场次</view>
+          <view wx:else class="card matrix-card">
+            <view class="matrix-caption"><text class="strong">{{sessionCount}} 场</text><text class="meta">横滑查看场次，轻点状态查看详情</text></view>
+            <scroll-view class="matrix-scroll" style="height: {{132 + matrix.length * 78}}rpx" scroll-x="{{true}}" scroll-y="{{true}}" aria-label="逐场考勤表">
+              <view class="matrix-table" style="width: {{168 + columns.length * 188}}rpx">
+                <view class="matrix-line matrix-header">
+                  <view class="matrix-name">队员</view>
+                  <view wx:for="{{columns}}" wx:key="id" class="matrix-cell matrix-heading">
+                    <text class="strong">{{item.name}}</text><text class="meta">{{item.date}}</text><text wx:if="{{item.category}}" class="meta">{{item.category}}</text>
+                  </view>
+                </view>
+                <view wx:for="{{matrix}}" wx:for-item="member" wx:key="id" class="matrix-line">
+                  <view class="matrix-name"><text class="strong">{{member.name}}</text><text class="meta">{{member.identity}}</text></view>
+                  <view wx:for="{{member.cells}}" wx:key="id" class="matrix-cell">
+                    <button wx:if="{{item.detail}}" class="matrix-status status-{{item.tone}}" aria-label="{{item.detail}}" data-member="{{member.id}}" data-session="{{item.id}}" bindtap="showAttendanceCell">{{item.label}}</button>
+                    <text wx:else class="muted">—</text>
+                  </view>
+                </view>
+              </view>
+            </scroll-view>
+            <view wx:if="{{sessionPages > 1}}" class="row between matrix-pages">
+              <button class="btn" data-axis="session" data-step="-1" bindtap="turnMatrixPage" disabled="{{!sessionPage}}">上一组</button>
+              <text class="meta">场次 {{sessionPage + 1}} / {{sessionPages}}</text>
+              <button class="btn" data-axis="session" data-step="1" bindtap="turnMatrixPage" disabled="{{sessionPage + 1 >= sessionPages}}">下一组</button>
+            </view>
+            <view wx:if="{{rowPages > 1}}" class="row between matrix-pages">
+              <button class="btn" data-axis="row" data-step="-1" bindtap="turnMatrixPage" disabled="{{!rowPage}}">上一页</button>
+              <text class="meta">队员 {{rowPage + 1}} / {{rowPages}}</text>
+              <button class="btn" data-axis="row" data-step="1" bindtap="turnMatrixPage" disabled="{{rowPage + 1 >= rowPages}}">下一页</button>
+            </view>
+          </view>
+        </block>
         <view wx:else class="list">
           <view wx:for="{{assignmentRows}}" wx:key="id" class="card">
             <view class="row between row-start">

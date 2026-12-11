@@ -3,6 +3,7 @@ import { canReadSchedule, chinaDate } from '../../lib/format'
 import { attendanceAccess, compareSchedule, dayHeading, isoDate, monthDay, scheduleCard, shiftDays, startOfWeek, weekdays, type ScheduleCard } from '../../lib/schedule'
 import type { Training, VisitorOverview } from '../../lib/types'
 import { messageOf, type Input, type Tap } from '../../lib/ui'
+import { selectSnowmanSlot } from '../../lib/christmas-decor'
 
 interface Semester { name: string; status: string; startsOn: string; endsOn: string }
 interface Day { date: string; label: string; day: number; count: number; today: boolean }
@@ -11,12 +12,14 @@ interface AgendaDay { date: string; label: string; sessions: ScheduleCard[] }
 Page({
   data: {
     loading: true, ready: false, error: '', busy: false,
+    snowman: null as ReturnType<typeof selectSnowmanSlot<'calendar' | 'filter'>> | null,
     observer: false, canFilterMine: false, managed: false, canReadAttendance: false,
     semester: null as Semester | null, canPublish: false,
     today: chinaDate(), from: startOfWeek(chinaDate()), selectedDay: '', weekLabel: '', canGoBack: true,
     kind: 'ALL', mine: false, days: [] as Day[], items: [] as ScheduleCard[], agenda: [] as AgendaDay[],
   },
 
+  onLoad() { this.setData({ snowman: selectSnowmanSlot(['calendar', 'filter']) }) },
   onShow() { return this.load() },
   async onPullDownRefresh() { try { await this.load() } finally { wx.stopPullDownRefresh() } },
 

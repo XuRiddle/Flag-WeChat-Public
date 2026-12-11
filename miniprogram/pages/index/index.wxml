@@ -1,22 +1,30 @@
-<skin-shell>
+<skin-shell wx:if="{{showHome}}">
 <view class="page home">
   <page-state wx:if="{{!ready || error}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
   <block wx:elif="{{ready}}">
     <view class="row between team-header">
       <view class="row grow">
-        <view class="flag-mark" aria-hidden="true" />
+        <image class="team-emblem" src="/assets/flag-mark-red.png" mode="aspectFit" aria-hidden="true" />
         <view class="grow">
           <text class="team-name">国旗护卫队</text>
-          <text class="meta current-semester">{{semester}}</text>
+          <text class="meta current-semester wrap">{{semester}}</text>
         </view>
       </view>
-      <navigator wx:if="{{!observer}}" class="inbox-link" url="/pages/inbox/index">
+      <navigator wx:if="{{!observer}}" class="inbox-link tappable" url="/pages/inbox/index" aria-label="{{unread ? '消息，' + unread + ' 条未读' : '消息'}}">
         <text>消息</text><text wx:if="{{unread}}" class="unread">{{unread > 99 ? '99+' : unread}}</text>
       </navigator>
     </view>
 
     <view class="hero">
-      <view class="banner-art {{skin}}" aria-hidden="true" />
+      <view class="hero-artwork">
+        <view wx:if="{{skin === 'dawn-formation'}}" class="hero-art formation-art" aria-hidden="true">
+          <artwork-image artwork="formation-hero" fallback="/assets/formation-hero.jpg" mode="scaleToFill" />
+        </view>
+        <view wx:else class="hero-art" aria-hidden="true">
+          <artwork-image artwork="crimson-hero" fallback="/assets/crimson-hero.jpg" mode="scaleToFill" />
+        </view>
+        <view wx:if="{{skin === 'dawn-formation' && pageVisible}}" class="formation-mist" aria-hidden="true" />
+      </view>
       <view class="hero-fade" />
       <view class="hero-copy">
         <text class="hero-date">{{date}} · {{role}}</text>
@@ -25,7 +33,8 @@
       </view>
     </view>
 
-    <view class="section">
+    <view class="section snowman-perch">
+      <module-snowman wx:if="{{snowman && (snowman.slot === 'next' || observer)}}" variant="{{snowman.variant}}" />
       <view class="row between section-top">
         <text class="heading">下一场安排</text>
         <navigator class="link-btn" url="/pages/training/index" open-type="switchTab">全部排期 ›</navigator>
@@ -36,7 +45,7 @@
         </view>
         <view class="grow">
           <text class="strong wrap">{{next.name}}</text>
-          <text class="meta">{{next.dayLabel}}{{next.location ? ' · ' + next.location : ''}}</text>
+          <text class="meta wrap">{{next.dayLabel}}{{next.location ? ' · ' + next.location : ''}}</text>
         </view>
         <text class="chevron">›</text>
       </navigator>
@@ -44,7 +53,8 @@
     </view>
 
     <block wx:if="{{!observer}}">
-      <view class="section">
+      <view class="section snowman-perch">
+        <module-snowman wx:if="{{snowman.slot === 'shortcuts'}}" variant="{{snowman.variant}}" />
         <view class="row between section-top"><text class="heading">常用入口</text></view>
         <view class="shortcut-grid">
           <navigator wx:for="{{shortcuts}}" wx:key="id" class="card row shortcut tappable" url="{{item.url}}" open-type="{{item.openType}}">

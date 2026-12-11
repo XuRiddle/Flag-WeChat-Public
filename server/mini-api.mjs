@@ -5,19 +5,31 @@ import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
 
 const id = '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
+const positionCode = '[A-Z][A-Z0-9_]{0,39}'
 const route = suffix => new RegExp('^/api/(?:' + suffix + ')$')
 
 const routes = [
   ['GET', route('health|auth/me|dashboard|visiting|organization|profile|registration/options')],
-  ['GET', route('developer/overview|admin/audit-logs|notifications(?:/context|/remindable|/templates)?')],
+  ['GET', route('public/(?:seasonal-effects|login-appearance|christmas-decor|organization-catalog)|organization/(?:catalog|appointments)|developer/(?:seasonal-effects|login-appearance|christmas-decor|organization-schema)')],
+  ['POST', route('developer/organization-schema/(?:departments|positions)')],
+  ['PATCH', route('developer/(?:seasonal-effects|login-appearance|christmas-decor|organization-schema/(?:departments/' + id + '|positions/' + positionCode + '))|organization/members/' + id + '/appointments')],
+  ['GET', route('developer/overview|admin/audit-logs|notifications(?:/context|/remindable|/templates|/image-settings)?')],
+  ['GET', route('notifications/' + id + '(?:/images/[1-4])?')],
   ['POST', route('notifications(?:/preview|/templates)?')],
+  ['PATCH', route('notifications/image-settings')],
   ['DELETE', route('notifications/templates/' + id)],
   ['GET', route('calendar|training-schedule(?:/' + id + ')?|attendance/(?:mine|scheduling-context|task-candidates|sessions(?:/history|/cancelled|/' + id + ')?)')],
+  ['GET', route('attendance/sessions/' + id + '/deletion-preview')],
+  ['POST', route('attendance/sessions/' + id + '/cancel')],
+  ['DELETE', route('attendance/sessions/' + id)],
   ['POST', route('attendance/sessions(?:/preview|/batch-preview|/batch)?')],
   ['PUT', route('attendance/sessions/' + id + '/records')],
   ['GET', route('leaves(?:/training-options|/routing-context)?|inbox(?:/summary|/history)?')],
   ['GET', route('assets(?:/permissions|/loan-requests|/return-requests|/loans)?')],
   ['GET', route('members|scoring/(?:summary|members/' + id + '/events)|participation-statistics(?:/task-assignment)?')],
+  ['GET', route('semesters|scoring/(?:config|training-config)|reports/backup\\.json')],
+  ['POST', route('semesters')],
+  ['PATCH', route('semesters/' + id + '/(?:activate|start-review|resume|close)|scoring/(?:config|training-config)/' + id)],
   ['POST', route('members(?:/' + id + '/(?:depart|reactivate))?')],
   ['PATCH', route('(?:organization/)?members/' + id)],
   ['POST', route('auth/login|registration(?:/status|/revise)?|leaves|inbox/read(?:-all)?|assets/loan-requests')],
@@ -28,6 +40,8 @@ const routes = [
 ]
 
 const loopbacks = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+const mailUpload = route('notifications(?:/preview)?')
+const businessSnapshot = route('reports/backup\\.json')
 
 function sendError(response, status, message) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
@@ -60,7 +74,10 @@ export function createMiniApi({
       sendError(response, 404, '小程序接口不存在')
       return
     }
-    if (Number(request.headers['content-length']) > 128 * 1024) {
+    const isMailUpload = method === 'POST' && mailUpload.test(url.pathname) && /^multipart\/form-data(?:;|$)/i.test(request.headers['content-type'] ?? '')
+    const isSnapshot = method === 'GET' && businessSnapshot.test(url.pathname)
+    const limit = isMailUpload ? 12 * 1024 * 1024 : 128 * 1024
+    if (Number(request.headers['content-length']) > limit) {
       sendError(response, 413, '提交内容过大')
       return
     }
@@ -78,27 +95,43 @@ export function createMiniApi({
 
     const abort = new AbortController()
     response.once('close', () => abort.abort())
+    let overLimit = false
+    async function* boundedBody() {
+      let bytes = 0
+      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+        bytes += chunk.length
+        if (bytes > limit) {
+          overLimit = true
+          throw new Error('Request body exceeds forwarding limit')
+        }
+        yield chunk
+      }
+    }
     try {
       const body = method !== 'GET' && (request.headers['content-length'] || request.headers['transfer-encoding'])
-        ? request : undefined
+        ? boundedBody() : undefined
       const upstreamResponse = await fetch(new URL(url.pathname + url.search, target), {
         method, headers, body, duplex: 'half', redirect: 'manual',
-        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]),
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(isSnapshot ? 55000 : isMailUpload ? 40000 : 10000)]),
       })
       if (upstreamResponse.status >= 300 && upstreamResponse.status < 400) {
         await upstreamResponse.body?.cancel()
         sendError(response, 502, 'Flag API 返回了重定向，请核对源站地址')
         return
       }
-      response.writeHead(upstreamResponse.status, {
+      const responseHeaders = {
         'Content-Type': upstreamResponse.headers.get('content-type') ?? 'application/json',
         'Cache-Control': 'no-store',
-      })
+      }
+      const attachment = isSnapshot && upstreamResponse.headers.get('content-disposition')
+      if (attachment) responseHeaders['Content-Disposition'] = attachment
+      response.writeHead(upstreamResponse.status, responseHeaders)
       if (upstreamResponse.body) await pipeline(Readable.fromWeb(upstreamResponse.body), response)
       else response.end()
     } catch (error) {
       if (response.destroyed) return
       if (response.headersSent) response.destroy()
+      else if (overLimit) { sendError(response, 413, '提交内容过大'); request.resume() }
       else sendError(response, error.name === 'TimeoutError' ? 504 : 502, 'Flag API 暂时无法连接')
     }
   })

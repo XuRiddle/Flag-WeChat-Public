@@ -38,8 +38,10 @@ export function sessionKind(session: Pick<Training, 'sessionType' | 'trainingPer
 }
 
 export function attendanceAccess(user: User) {
-  const read = user.role !== 'observer' && user.capabilities.includes('attendance.read.managed')
-  return { read, write: read && user.capabilities.includes('attendance.manage') }
+  const managedRead = user.role !== 'observer' && user.capabilities.includes('attendance.read.managed')
+  const write = managedRead && user.capabilities.includes('attendance.manage')
+  const squadRecords = user.role !== 'observer' && user.capabilities.includes('attendance.records.manage.squad')
+  return { read: managedRead || squadRecords, write, editRecords: write || squadRecords }
 }
 
 export function scheduleCard(item: Training) {

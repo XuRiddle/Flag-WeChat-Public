@@ -1,0 +1,3 @@
+<view wx:if="{{artwork}}" class="module-snowman" aria-hidden="true">
+  <artwork-image artwork="{{artwork}}" fallback="/assets/christmas/{{artwork}}.png" />
+</view>

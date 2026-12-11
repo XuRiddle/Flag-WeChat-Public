@@ -1,2 +1,37 @@
 :host { display: block; }
 .skin-surface { min-height: 100vh; background: var(--flag-bg); color: var(--flag-ink); }
+.holiday-trim { box-sizing: border-box; width: 100%; pointer-events: none; }
+.holiday-header { margin-top: 2rpx; }
+.holiday-footer { padding: 0 18rpx 8rpx; }
+.holiday-trim.holiday-lit { filter: drop-shadow(0 4rpx 7rpx #d8a65780); }
+.holiday-overlay { opacity: .78; }
+.holiday-overlay.holiday-lit .seasonal-particle:nth-child(3n + 1) .seasonal-shape { color: #ffdc89; text-shadow: 0 0 9rpx #be6b3c; }
+.seasonal-overlay { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.seasonal-particle {
+  position: absolute; top: 0; width: var(--particle-size); height: var(--particle-size);
+  pointer-events: none; animation: seasonal-fall 15s linear infinite; will-change: transform;
+}
+.seasonal-shape {
+  width: 100%; height: 100%; pointer-events: none;
+  animation: seasonal-sway 5s ease-in-out infinite; will-change: transform;
+}
+.seasonal-snow .seasonal-shape {
+  color: #f5fbff; font-size: var(--particle-size); line-height: 1; text-shadow: 0 1rpx 5rpx #57778f70;
+}
+.seasonal-ginkgo .seasonal-shape {
+  background: linear-gradient(145deg, #ffe186, #db942c);
+  clip-path: polygon(49% 100%, 50% 73%, 28% 67%, 10% 53%, 0 27%, 14% 13%, 32% 6%, 48% 10%, 52% 24%, 59% 11%, 78% 6%, 98% 24%, 91% 48%, 71% 67%, 54% 74%, 54% 100%);
+}
+.seasonal-maple .seasonal-shape {
+  background: linear-gradient(145deg, #ffaf6b, #a52e26);
+  clip-path: polygon(49% 100%, 49% 75%, 22% 78%, 27% 65%, 2% 44%, 17% 42%, 14% 23%, 35% 31%, 35% 17%, 44% 23%, 50% 0, 58% 23%, 67% 18%, 66% 34%, 86% 23%, 82% 42%, 98% 45%, 73% 66%, 80% 76%, 54% 75%, 54% 100%);
+}
+@keyframes seasonal-fall {
+  from { transform: translate(0, -72rpx); }
+  to { transform: translate(var(--particle-drift), calc(100vh + 24rpx)); }
+}
+@keyframes seasonal-sway {
+  0%, 100% { transform: translateX(calc(0rpx - var(--particle-sway))) rotate(calc(0deg - var(--particle-tilt))); }
+  50% { transform: translateX(var(--particle-sway)) rotate(var(--particle-tilt)); }
+}
+@media (prefers-reduced-motion: reduce) { .seasonal-overlay { display: none; } }

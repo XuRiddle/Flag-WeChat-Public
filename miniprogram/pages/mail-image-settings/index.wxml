@@ -1,0 +1,17 @@
+<skin-shell>
+  <view class="page">
+    <view class="page-heading"><text class="title">邮件图片限额</text></view>
+    <page-state loading="{{loading}}" error="{{error}}" bind:retry="load" />
+    <view wx:if="{{config && !loading}}" class="card">
+      <view class="field"><text class="label">单张图片上限（MiB）</text><input class="control" type="number" maxlength="2" value="{{single}}" data-key="single" bindinput="update" disabled="{{saving}}" /></view>
+      <view class="field"><text class="label">每封合计上限（MiB）</text><input class="control" type="number" maxlength="2" value="{{total}}" data-key="total" bindinput="update" disabled="{{saving}}" /></view>
+      <view wx:if="{{actionError}}" class="notice error">{{actionError}}</view>
+      <text wx:if="{{dirty}}" class="meta">修改尚未保存</text>
+      <button wx:if="{{conflict}}" class="btn btn-full section" bindtap="load">重新读取并保留修改</button>
+      <view class="buttons section">
+        <button wx:if="{{dirty}}" class="btn" bindtap="discard" disabled="{{saving}}">放弃修改</button>
+        <button class="btn btn-primary" bindtap="save" loading="{{saving}}" disabled="{{saving || conflict || !dirty}}">保存限额</button>
+      </view>
+    </view>
+  </view>
+</skin-shell>

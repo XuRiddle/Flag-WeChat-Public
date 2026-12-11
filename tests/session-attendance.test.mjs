@@ -17,7 +17,7 @@ class ApiError extends Error { status = 409 }
 const tap = dataset => ({ currentTarget: { dataset } })
 const value = value => ({ detail: { value } })
 
-async function setup({ session = {}, canWrite = true } = {}) {
+async function setup({ session = {}, canWrite = true, capabilities, readOnlyMember } = {}) {
   const row = (id, memberType, attendanceStatus) => ({
     id, memberType, displayName: id, attendanceStatus, notes: '', hasApprovedLeave: attendanceStatus === 'LEAVE_APPROVED',
   })
@@ -28,13 +28,14 @@ async function setup({ session = {}, canWrite = true } = {}) {
     calls: [], failNextRead: false, afterWrite: () => {},
   }
   const options = ['PRESENT', 'ABSENT', 'LEAVE_APPROVED', 'EARLY_LEAVE'].map(value => ({ value, label: format.statusInfo(value).statusLabel }))
+  if (readOnlyMember) state.members.find(row => row.id === readOnlyMember).canEditAttendance = false
   const libraries = {
     '../../lib/format': format,
     '../../lib/schedule': schedule,
     '../../lib/ui': { messageOf: error => error.message, feedback() {}, routeParam: id => id },
     '../../lib/api': {
       ApiError,
-      requireUser: async () => ({ role: 'member', capabilities: canWrite ? ['attendance.read.managed', 'attendance.manage'] : ['attendance.read.managed'] }),
+      requireUser: async () => ({ role: 'member', capabilities: capabilities ?? (canWrite ? ['attendance.read.managed', 'attendance.manage'] : ['attendance.read.managed']) }),
       api: async (path, request) => {
         if (!request) {
           assert.equal(path, '/attendance/sessions/session')
@@ -77,6 +78,24 @@ async function setup({ session = {}, canWrite = true } = {}) {
   const confirmAndSave = () => { page.confirm(value(['checked'])); return page.saveRecords() }
   return { page, state, select, group, confirmAndSave }
 }
+
+test('分队考勤只开放后台标为可编辑的记录，提交带场次版本', async () => {
+  const capabilities = ['attendance.records.manage.squad']
+  assert.deepEqual(schedule.attendanceAccess({ role: 'member', capabilities }), { read: true, write: false, editRecords: true })
+  const { page, state, select, confirmAndSave } = await setup({ capabilities, readOnlyMember: '乙',
+    session: { memberScopeLimited: true, canManageEntireAudience: false },
+  })
+  assert.equal(page.data.editable, true)
+  assert.equal(page.data.memberScopeLimited, true)
+  assert.equal(page.data.canChangeSession, false)
+  assert.equal(page.data.canRemind, false)
+  page.openEditor(tap({ id: '乙' }))
+  assert.equal(page.data.editingId, '')
+  select('甲', 'PRESENT')
+  await confirmAndSave()
+  assert.deepEqual(state.calls, [{ records: [{ userId: '甲', status: 'PRESENT', notes: '' }], expectedRevision: 1 }])
+  assert.equal(state.members.find(row => row.id === '乙').attendanceStatus, 'LEAVE_APPROVED')
+})
 
 test('训练分类组合状态和搜索，分组保存只提交明确选中的队员，保留其他组草稿', async () => {
   const { page, state, select, group, confirmAndSave } = await setup()

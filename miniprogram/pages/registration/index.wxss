@@ -1,1 +1,1 @@
-.role-choice { min-height: 78rpx; }
+.role-choice { min-height: 88rpx; padding: 8rpx 0; }

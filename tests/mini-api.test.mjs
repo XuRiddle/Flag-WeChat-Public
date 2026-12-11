@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import test from 'node:test'
 import { createMiniApi } from '../server/mini-api.mjs'
+import { miniRoutes } from '../scripts/check-https.mjs'
 
 async function listen(server, t) {
   server.listen(0, '127.0.0.1')
@@ -19,6 +20,25 @@ async function fixture(t, handler) {
   const upstream = await listen(createServer(handler), t)
   return listen(createMiniApi({ upstream }), t)
 }
+
+test('客户端路由按原方法通过本地和 HTTPS 网关，数据快照保留下载头', async t => {
+  const config = await readFile(new URL('../deploy/mini-api.caddy', import.meta.url), 'utf8')
+  const rules = [...config.matchAll(/@flagMini\w+ \{\s*method (\w+)\s*(header X-HTTP-Method-Override PATCH\s*)?path_regexp "([^"]+)"/g)]
+    .map(([, method, override, pattern]) => ({ method: override ? 'PATCH' : method, path: new RegExp(pattern) }))
+  const endpoint = await fixture(t, (request, response) => {
+    if (request.url === '/api/reports/backup.json') response.setHeader('Content-Disposition', 'attachment; filename="backup.json"')
+    response.end(JSON.stringify({ method: request.method, path: request.url }))
+  })
+  for (const { method, path } of miniRoutes) {
+    const route = '/api' + path
+    assert.ok(rules.some(rule => rule.method === method && rule.path.test(route)), 'Caddy ' + method + ' ' + path)
+    const response = await fetch(endpoint + route, method === 'PATCH'
+      ? { method: 'POST', headers: { 'X-HTTP-Method-Override': 'PATCH' } } : { method })
+    assert.equal(response.status, 200, '本地 ' + method + ' ' + path)
+    assert.deepEqual(await response.json(), { method, path: route })
+    if (path === '/reports/backup.json') assert.match(response.headers.get('content-disposition') ?? '', /attachment/)
+  }
+})
 
 test('wx.request 的 POST 转回 PATCH，并保留认证头、请求体和业务校验错误', async t => {
   const endpoint = await fixture(t, async (request, response) => {
@@ -107,6 +127,9 @@ test('日程与考勤只转发已接入的小程序路由', async t => {
     ['POST', '/api/attendance/sessions/batch-preview', '{}'],
     ['POST', '/api/attendance/sessions/batch', '{}'],
     ['PUT', '/api/attendance/sessions/' + id + '/records', requestBody],
+    ['GET', '/api/attendance/sessions/' + id + '/deletion-preview'],
+    ['POST', '/api/attendance/sessions/' + id + '/cancel', JSON.stringify({ reason: '联调示例' })],
+    ['DELETE', '/api/attendance/sessions/' + id, JSON.stringify({ confirmation: '删除任务', revision: 'a'.repeat(64) })],
   ]
   for (const [method, path, body] of calls) {
     const result = await fetch(endpoint + path, { method, headers, body })
@@ -114,11 +137,75 @@ test('日程与考勤只转发已接入的小程序路由', async t => {
     await result.arrayBuffer()
   }
   assert.deepEqual(seen, calls.map(([method, path, body]) => [method, path, headers.Authorization, body ?? '']))
-  const prevented = await fetch(endpoint + '/api/attendance/sessions/' + id + '/cancel', {
-    method: 'POST', headers, body: '{}',
-  })
+  const prevented = await fetch(endpoint + '/api/attendance/sessions/' + id + '/cancel', { method: 'DELETE', headers })
   assert.equal(prevented.status, 404)
   assert.equal(seen.length, calls.length)
+})
+
+test('组织与外观设置精确对应 Caddy 的请求方法，客户端 PATCH 通过 POST 转发', async t => {
+  const received = []
+  const endpoint = await fixture(t, (request, response) => {
+    received.push([request.method, request.url])
+    request.resume()
+    response.end('{}')
+  })
+  const config = await readFile(new URL('../deploy/mini-api.caddy', import.meta.url), 'utf8')
+  const production = [...config.matchAll(/@flagMini\w+ \{\s*method (\w+)\s*(header X-HTTP-Method-Override PATCH\s*)?path_regexp "([^"]+)"/g)]
+    .map(([, method, override, pattern]) => ({ method: override ? 'PATCH' : method, path: new RegExp(pattern) }))
+  const id = 'd97c4b78-bcd8-4cee-bae3-5818bd1bc519'
+  const tests = [
+    ['GET', '/api/public/organization-catalog', true], ['GET', '/api/public/seasonal-effects', true],
+    ['GET', '/api/public/login-appearance', true], ['GET', '/api/organization/catalog', true],
+    ['GET', '/api/organization/appointments', true], ['GET', '/api/developer/organization-schema', true],
+    ['POST', '/api/developer/organization-schema/departments', true], ['POST', '/api/developer/organization-schema/positions', true],
+    ['PATCH', '/api/developer/organization-schema/departments/' + id, true],
+    ['PATCH', '/api/developer/organization-schema/positions/P_ABCDEFGHIJKL012345678', true],
+    ['PATCH', '/api/organization/members/' + id + '/appointments', true],
+    ['PATCH', '/api/developer/seasonal-effects', true], ['PATCH', '/api/developer/login-appearance', true],
+    ['PATCH', '/api/notifications/image-settings', true], ['DELETE', '/api/attendance/sessions/' + id, true],
+    ['POST', '/api/attendance/sessions/' + id + '/cancel', true],
+    ['GET', '/api/attendance/sessions/' + id + '/deletion-preview', true],
+    ['POST', '/api/organization/members/' + id + '/appointments', false],
+    ['PATCH', '/api/public/seasonal-effects', false], ['GET', '/api/developer/organization-schema/departments', false],
+    ['PATCH', '/api/developer/organization-schema/positions/not_a_code', false],
+    ['DELETE', '/api/attendance/sessions/not-an-id', false],
+  ]
+  for (const [method, path, allowed] of tests) {
+    assert.equal(production.some(rule => rule.method === method && rule.path.test(path)), allowed, method + ' ' + path)
+    const count = received.length
+    const headers = method === 'PATCH' ? { 'X-HTTP-Method-Override': 'PATCH' } : {}
+    const res = await fetch(endpoint + path, { method: method === 'PATCH' ? 'POST' : method, headers })
+    assert.equal(res.status, allowed ? 200 : 404, method + ' ' + path)
+    await res.text()
+    assert.equal(received.length - count, allowed ? 1 : 0)
+    if (allowed) assert.deepEqual(received.at(-1), [method, path])
+  }
+})
+
+test('图片邮件可以超过普通请求大小，其他 POST 与过大的邮件仍被拒绝', async t => {
+  const forwarded = []
+  const endpoint = await fixture(t, async (request, response) => {
+    let bytes = 0
+    for await (const chunk of request) bytes += chunk.length
+    forwarded.push({ url: request.url, bytes })
+    response.end('{}')
+  })
+  const multipart = { 'Content-Type': 'multipart/form-data; boundary=fixture' }
+  const body = Buffer.alloc(160 * 1024)
+  const success = await fetch(endpoint + '/api/notifications/preview', { method: 'POST', headers: multipart, body })
+  assert.equal(success.status, 200)
+  await success.text()
+  assert.deepEqual(forwarded, [{ url: '/api/notifications/preview', bytes: body.length }])
+  for (const [path, headers, payload] of [
+    ['/api/notifications/templates', multipart, body],
+    ['/api/notifications/preview', { 'Content-Type': 'application/json' }, body],
+    ['/api/notifications/preview', multipart, Buffer.alloc(12 * 1024 * 1024 + 1)],
+  ]) {
+    const failure = await fetch(endpoint + path, { method: 'POST', headers, body: payload })
+    assert.equal(failure.status, 413, path)
+    await failure.text()
+  }
+  assert.equal(forwarded.length, 1)
 })
 
 test('计分只读，队员管理仅转发已接入的资料与归档操作', async t => {

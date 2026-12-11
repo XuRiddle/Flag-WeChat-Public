@@ -1,5 +1,5 @@
 import { api, requireUser } from '../../lib/api'
-import { canManageMembers } from '../../lib/management-access'
+import { canManageMembers, canReadMembers } from '../../lib/management-access'
 import { memberAccountState, memberIdentity, type MemberRecord } from '../../lib/member-admin'
 import { matchesMember, memberCategories } from '../../lib/scoring'
 import { messageOf, type Input, type Tap, type NumberPicker } from '../../lib/ui'
@@ -13,7 +13,7 @@ type MemberRow = Pick<MemberRecord, 'id' | 'username' | 'displayName' | 'student
 
 Page({
   data: {
-    loading: true, error: '', allowed: false, search: '', status: 'active', category: 0,
+    loading: true, error: '', allowed: false, canCreate: false, search: '', status: 'active', category: 0,
     statuses, memberCategories, members: [] as MemberRow[], rows: [] as MemberRow[],
   },
 
@@ -25,8 +25,8 @@ Page({
     try {
       const user = await requireUser({ memberOnly: true })
       if (!user) return
-      if (!canManageMembers(user)) {
-        this.setData({ allowed: false, members: [], rows: [], error: '当前账号没有队员管理权限' })
+      if (!canReadMembers(user)) {
+        this.setData({ allowed: false, canCreate: false, members: [], rows: [], error: '当前账号无权查看队员资料' })
         return
       }
       const members = await api<MemberRecord[]>('/members')
@@ -35,7 +35,7 @@ Page({
         memberType: member.departureId ? 'retired' : member.memberType,
         orgUnit: member.orgUnit, ...memberAccountState(member), identity: memberIdentity(member),
       }))
-      this.setData({ members: rows, allowed: true })
+      this.setData({ members: rows, allowed: true, canCreate: canManageMembers(user) })
       this.applyFilters()
     } catch (error) {
       this.setData({ members: [], rows: [], error: messageOf(error) })

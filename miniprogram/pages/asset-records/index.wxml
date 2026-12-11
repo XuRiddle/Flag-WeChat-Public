@@ -21,8 +21,8 @@
       <text wx:for="{{item.items}}" wx:for-item="entry" wx:key="variantId" class="detail stock-line">
         {{entry.categoryName || entry.name}} · {{entry.label}} × {{entry.quantity}}{{item.kind === 'loans' && entry.returnedQuantity ? ' · 已还 ' + entry.returnedQuantity : ''}}
       </text>
-      <text wx:if="{{item.note}}" class="meta">备注 · {{item.note}}</text>
-      <text wx:if="{{item.reviewNote}}" class="meta">审批说明 · {{item.reviewNote}}</text>
+      <text wx:if="{{item.note}}" class="meta wrap">备注 · {{item.note}}</text>
+      <text wx:if="{{item.reviewNote}}" class="meta wrap">审批说明 · {{item.reviewNote}}</text>
       <text wx:if="{{item.blocked}}" class="meta accent">当前借用范围已变更，请核对原申请</text>
       <text wx:if="{{item.activeReturn}}" class="meta accent">已有归还申请办理中</text>
       <view wx:if="{{item.review || item.dispatch || item.receive || item.cancel || item.request}}" class="buttons">

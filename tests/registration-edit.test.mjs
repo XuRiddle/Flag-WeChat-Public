@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { loadPage } from './page-fixture.mjs'
+import { loadLibrary, loadPage } from './page-fixture.mjs'
 
 test('查询凭据变更会清空申请，重新查询后才能按对应版本修改资料', async () => {
   const application = {
@@ -9,7 +9,7 @@ test('查询凭据变更会清空申请，重新查询后才能按对应版本�
   }
   const writes = []
   const page = await loadPage('registration', {
-    colleges: { collegeNames: [application.college] },
+    colleges: await loadLibrary('colleges'),
     api: { api: (path, options) => {
       if (path === '/registration/revise') writes.push(options.data)
       return { application, message: '已保存' }

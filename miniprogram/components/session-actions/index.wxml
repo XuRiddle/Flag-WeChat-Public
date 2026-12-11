@@ -1,0 +1,23 @@
+<view class="card section">
+  <view class="row between">
+    <text class="heading grow wrap">{{isTask ? '任务处理' : '训练处理'}}</text>
+    <button wx:if="{{allowCancel && !preview}}" class="btn btn-compact shrink-none" bindtap="cancelSession" disabled="{{disabled || busy}}">取消并留档</button>
+  </view>
+  <view wx:if="{{error}}" class="notice error section">{{error}}</view>
+  <button wx:if="{{!preview}}" class="btn btn-full section" bindtap="loadPreview" loading="{{busy}}" disabled="{{disabled || busy}}">预览彻底抹除</button>
+  <block wx:else>
+    <text class="meta detail wrap">{{preview.name}} · 考勤 {{preview.attendanceCount}} 条 · 请假 {{preview.leaveCount}} 条 · 销假 {{preview.cancellationCount}} 条</text>
+    <text wx:if="{{isTask}}" class="meta detail">发布名单 {{preview.participantCount || 0}} 人</text>
+    <text class="notice info detail">确认后将删除场次和关联记录，并处理相应计分。提交后无法撤销。</text>
+    <view class="field">
+      <text class="label">输入「{{isTask ? '删除任务' : '删除训练'}}」</text>
+      <input class="control" value="{{confirmation}}" bindinput="updateConfirmation" maxlength="8" disabled="{{seconds || busy}}" />
+    </view>
+    <view class="buttons">
+      <button class="btn" bindtap="closePreview" disabled="{{busy}}">关闭</button>
+      <button class="btn btn-primary" bindtap="startErase" disabled="{{disabled || busy || (!seconds && confirmation !== (isTask ? '删除任务' : '删除训练'))}}">
+        {{seconds ? '撤销（' + seconds + ' 秒）' : '确认抹除'}}
+      </button>
+    </view>
+  </block>
+</view>

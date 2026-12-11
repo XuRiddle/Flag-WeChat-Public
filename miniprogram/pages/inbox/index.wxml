@@ -5,10 +5,13 @@
       <text class="title">消息待办</text>
       <text wx:if="{{!history && ready}}" class="meta">{{unread}} 条未读</text>
     </view>
-    <button wx:if="{{!history && unread}}" class="link-btn" bindtap="mark" disabled="{{saving || busy}}">全部已读</button>
+    <button wx:if="{{!history && unread}}" class="link-btn shrink-none" bindtap="mark" disabled="{{saving || busy}}">全部已读</button>
   </view>
-  <navigator wx:if="{{ready && !error}}" class="btn section-mail" url="/pages/notifications/index">邮件通知与催办</navigator>
-  <view class="segments">
+  <navigator wx:if="{{ready && !error}}" class="btn section-mail snowman-perch" url="/pages/notifications/index">
+    <module-snowman wx:if="{{snowman.slot === 'mail'}}" variant="{{snowman.variant}}" />邮件通知与催办
+  </navigator>
+  <view class="segments snowman-perch">
+    <module-snowman wx:if="{{ready && snowman.slot === 'filter'}}" variant="{{snowman.variant}}" />
     <button class="segment {{filter === 'all' ? 'active' : ''}}" data-filter="all" bindtap="choose">全部</button>
     <button class="segment {{filter === 'unread' ? 'active' : ''}}" data-filter="unread" bindtap="choose">未读</button>
     <button class="segment {{filter === 'action' ? 'active' : ''}}" data-filter="action" bindtap="choose">待办</button>
@@ -25,9 +28,9 @@
       <text class="meta">{{item.time}}</text>
       <text class="detail">{{item.description}}</text>
       <view class="row between">
-        <navigator wx:if="{{item.url}}" class="link-btn message-link" url="{{item.url}}" open-type="{{item.switchTab ? 'switchTab' : 'navigate'}}">{{item.actionLabel || '查看详情'}} ›</navigator>
+        <navigator wx:if="{{item.url}}" class="link-btn message-link" url="{{item.url}}" open-type="{{item.switchTab ? 'switchTab' : 'navigate'}}"><text class="wrap">{{item.actionLabel || '查看详情'}} ›</text></navigator>
         <text wx:else class="meta grow">请在网页版办理此事项</text>
-        <button wx:if="{{!history && !item.isRead}}" class="link-btn quiet" data-key="{{item.key}}" disabled="{{saving || busy}}" bindtap="mark">标记已读</button>
+        <button wx:if="{{!history && !item.isRead}}" class="link-btn quiet shrink-none" data-key="{{item.key}}" disabled="{{saving || busy}}" bindtap="mark">标记已读</button>
       </view>
     </view>
   </view>

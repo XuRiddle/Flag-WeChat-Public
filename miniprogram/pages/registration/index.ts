@@ -1,19 +1,20 @@
 import { api } from '../../lib/api'
 import { collegeNames } from '../../lib/colleges'
 import { memberLabel } from '../../lib/format'
+import { departmentTree, legacyGroupOf, positionChoices, readCatalog, type OrganizationCatalog } from '../../lib/organization'
 import { feedback, messageOf, type Input, type NumberPicker, type Tap } from '../../lib/ui'
 
 type Options = { accepting: boolean; allowedCategories: string[]; message: string; semester: { name: string } | null }
 type RegistrationProfile = {
   displayName: string; college: string; gradeLabel: string; memberType: string; dutyGroup: string;
-  positionCodes: string[]; phone: string; email: string; organizationNote: string; notes: string;
+  primaryDepartmentId?: string | null; positionCodes: string[]; phone: string; email: string; organizationNote: string; notes: string;
 }
 type Application = Partial<RegistrationProfile> & {
   id: string; studentNo: string; revision: number; status: string;
   reviewNote: string | null; updatedAt: string; mustChangePassword: boolean;
 }
 type Option = { code: string; label: string }
-type SelectKey = 'college' | 'gradeLabel' | 'memberType' | 'dutyGroup'
+type SelectKey = 'college' | 'gradeLabel' | 'memberType' | 'dutyGroup' | 'primaryDepartmentId'
 const option = (code: string, label = code): Option => ({ code, label })
 const colleges = collegeNames.map(name => option(name))
 const grades = ['大一', '大二', '大三', '大四'].map(name => option(name))
@@ -34,9 +35,15 @@ function profileFrom(application?: Application): RegistrationProfile {
   return {
     displayName: application?.displayName ?? '', college: application?.college ?? '', gradeLabel: application?.gradeLabel ?? '',
     memberType: application?.memberType ?? '', dutyGroup: application?.dutyGroup ?? '', positionCodes: application?.positionCodes ?? [],
+    ...(application?.primaryDepartmentId ? { primaryDepartmentId: application.primaryDepartmentId } : {}),
     phone: application?.phone ?? '', email: application?.email ?? '',
     organizationNote: application?.organizationNote ?? '', notes: application?.notes ?? '',
   }
+}
+
+function categoryOf(profile: RegistrationProfile) {
+  if (profile.dutyGroup === 'PRESIDIUM' || profile.positionCodes.some(code => positions.PRESIDIUM.some(item => item.code === code))) return 'PRESIDIUM'
+  return profile.memberType.startsWith('reserve') ? 'RESERVE' : 'FORMAL'
 }
 
 type Picker = { key: SelectKey; caption: string; choices: Option[]; selection: number; text: string }
@@ -46,9 +53,10 @@ Page({
     mode: 'new', loading: false, saving: false, error: '', optionsError: '',
     options: null as Options | null,
     studentNo: '', password: '', newPassword: '',
-    profile: profileFrom(), pickers: [] as Picker[], roles: [] as Array<Option & { checked: boolean }>,
+    profile: profileFrom(), pickers: [] as Picker[], roles: [] as Array<Option & { checked: boolean; disabled?: boolean; department?: string }>,
     application: null as Application | null, applicationLabel: '',
   },
+  catalog: null as OrganizationCatalog | null,
 
   onLoad(query) {
     this.setData({ mode: query.mode === 'query' ? 'query' : 'new' })
@@ -57,9 +65,10 @@ Page({
 
   async loadOptions() {
     if (this.data.loading) return
-    this.setData({ loading: true, optionsError: '' })
+    this.setData({ loading: true, options: null, optionsError: '' })
     try {
       const options = await api<Options>('/registration/options', { public: true })
+      this.catalog = options.accepting ? await readCatalog(true) : null
       this.setData({ options })
       this.updatePickers(this.data.profile)
     } catch (error) {
@@ -90,20 +99,40 @@ Page({
     const categories = this.data.options?.allowedCategories ?? []
     const teamCategories = categories.includes('FORMAL') || categories.includes('RESERVE')
     const availableGroups = groups.filter(item => item.code === 'PRESIDIUM' ? categories.includes('PRESIDIUM') : teamCategories)
-    if (availableGroups.length === 1 && !profile.dutyGroup) profile = { ...profile, dutyGroup: availableGroups[0].code }
+    const catalog: OrganizationCatalog | null = this.catalog
+    const affiliations = catalog ? departmentTree(catalog.departments)
+      .filter(row => row.enabled && (legacyGroupOf(catalog.departments, row.id) === 'PRESIDIUM' ? categories.includes('PRESIDIUM') : teamCategories))
+      .map(row => option(row.id, row.path)) : []
+    if (catalog && profile.primaryDepartmentId === undefined && profile.dutyGroup) {
+      const matched = catalog.departments.find(item => item.legacyDutyGroup === profile.dutyGroup && affiliations.some(entry => entry.code === item.id))
+      if (matched) profile = { ...profile, primaryDepartmentId: matched.id }
+    }
+    if (catalog && affiliations.length === 1 && profile.primaryDepartmentId === undefined) {
+      profile = { ...profile, primaryDepartmentId: affiliations[0].code }
+    }
+    if (catalog && profile.primaryDepartmentId !== undefined) {
+      profile = { ...profile, dutyGroup: legacyGroupOf(catalog.departments, profile.primaryDepartmentId) }
+    }
+    if (!catalog && availableGroups.length === 1 && !profile.dutyGroup) profile = { ...profile, dutyGroup: availableGroups[0].code }
     const presidium = profile.dutyGroup === 'PRESIDIUM'
     const memberTypes: Option[] = [
       ...(presidium || categories.includes('RESERVE') ? [option(profile.memberType === 'reserve_second' ? 'reserve_second' : 'reserve_first', '预备役')] : []),
       ...(presidium || categories.includes('FORMAL') ? [option('formal', '正式役'), option('retained', '留队')] : []),
     ]
-    const roles = (profile.memberType === 'formal' || presidium ? positions[profile.dutyGroup] ?? [] : []).map(item => ({
-      ...item, checked: profile.positionCodes.includes(item.code),
-    }))
+    const roles = catalog
+      ? positionChoices(catalog, profile.positionCodes, Boolean(profile.memberType)).filter(item => item.code !== 'TEAM_ADMIN' || item.checked)
+        .map(item => ({
+          code: item.code, label: item.name, department: item.department, checked: item.checked,
+          disabled: item.disabled || (!item.checked && !categories.includes('PRESIDIUM') && positions.PRESIDIUM.some(role => role.code === item.code)),
+        }))
+      : (profile.memberType === 'formal' || presidium ? positions[profile.dutyGroup] ?? [] : []).map(item => ({
+        ...item, checked: profile.positionCodes.includes(item.code),
+      }))
     const picker = (key: SelectKey, caption: string, choices: Option[]): Picker => {
-      const prior = profile[key]
+      const prior = profile[key] ?? ''
       const shown = key === 'dutyGroup' || !choices.length ? choices : [option('', '请选择'), ...choices]
       const selection = shown.findIndex(item => item.code === prior)
-      const fallback = key === 'memberType' && prior ? memberLabel(prior) : prior
+      const fallback = key === 'primaryDepartmentId' && prior ? '原有部门已停用或不可选' : key === 'memberType' && prior ? memberLabel(prior) : prior
       return { key, caption, choices: shown, selection, text: (selection >= 0 ? shown[selection].label : fallback) || '请选择' }
     }
     const gradeOptions = profile.gradeLabel && !grades.some(item => item.code === profile.gradeLabel)
@@ -112,7 +141,8 @@ Page({
       profile, roles,
       pickers: [
         picker('college', '书院', colleges), picker('gradeLabel', '年级', gradeOptions),
-        picker('dutyGroup', '组别', availableGroups), picker('memberType', '在队身份', memberTypes),
+        catalog ? picker('primaryDepartmentId', '主部门', affiliations) : picker('dutyGroup', '组别', availableGroups),
+        picker('memberType', '在队身份', memberTypes),
       ],
     })
   },
@@ -121,9 +151,9 @@ Page({
     const key = event.currentTarget.dataset.key as SelectKey
     const choices = this.data.pickers.find(item => item.key === key)?.choices ?? []
     const picked = choices[Number(event.detail.value)]
-    if (!picked || (!picked.code && key !== 'dutyGroup') || this.data.saving) return
+    if (!picked || (!picked.code && key !== 'dutyGroup' && key !== 'primaryDepartmentId') || this.data.saving) return
     const profile = { ...this.data.profile, [key]: picked.code }
-    if (key === 'memberType' || key === 'dutyGroup') profile.positionCodes = []
+    if (!this.catalog && (key === 'memberType' || key === 'dutyGroup')) profile.positionCodes = []
     if (key === 'gradeLabel' && !profile.memberType) {
       const preferred = picked.code === '大一' ? 'reserve_first' : 'formal'
       const allowed = this.data.pickers.find(item => item.key === 'memberType')?.choices.some(item => item.code === preferred)
@@ -137,8 +167,8 @@ Page({
     if (this.data.saving) return
     const group = this.data.profile.dutyGroup
     const prior = this.data.profile.positionCodes
-    let positionCodes = event.detail.value.filter(code => this.data.roles.some(item => item.code === code))
-    if ((group === 'LOGISTICS' || group === 'PUBLICITY') && positionCodes.length > 1) {
+    let positionCodes = event.detail.value.filter(code => this.data.roles.some(item => item.code === code && !item.disabled))
+    if (!this.catalog && (group === 'LOGISTICS' || group === 'PUBLICITY') && positionCodes.length > 1) {
       positionCodes = positionCodes.filter(code => !prior.includes(code)).slice(0, 1)
     }
     this.updatePickers({ ...this.data.profile, positionCodes })
@@ -184,10 +214,18 @@ Page({
       this.setData({ mode: 'query', application: null, applicationLabel: '', error: '请重新查询要修改的申请' })
       return
     }
-    const category = profile.dutyGroup === 'PRESIDIUM' ? 'PRESIDIUM' : profile.memberType.startsWith('reserve') ? 'RESERVE' : 'FORMAL'
+    const category = categoryOf(profile)
     if (!profile.displayName.trim() || !profile.college || !profile.memberType || !options.allowedCategories.includes(category)) {
       this.setData({ error: '请填写真实姓名、书院，并选择当前开放的组别和在队身份' })
       return
+    }
+    if (this.catalog) {
+      const picker = this.data.pickers.find(item => item.key === 'primaryDepartmentId')
+      if ((profile.memberType === 'formal' || profile.primaryDepartmentId)
+        && !picker?.choices.some(item => item.code && item.code === profile.primaryDepartmentId)) {
+        this.setData({ error: '请选择当前可用的主部门' })
+        return
+      }
     }
     if (!/^\d{6,30}$/.test(studentNo.trim()) || password.length < (revise ? 6 : 8)) {
       this.setData({ error: '请输入 6–30 位数字学号与有效的申请密码' })
@@ -197,7 +235,9 @@ Page({
       this.setData({ error: '新密码至少需要 8 位' })
       return
     }
-    const payload = { ...profile, dutyGroup: profile.dutyGroup || null }
+    const { primaryDepartmentId, ...profileFields } = profile
+    const payload = { ...profileFields, dutyGroup: profile.dutyGroup || null,
+      ...(this.catalog ? { primaryDepartmentId: primaryDepartmentId || null } : {}) }
     const credentials = { studentNo: studentNo.trim(), password }
     this.setData({ saving: true, error: '' })
     try {

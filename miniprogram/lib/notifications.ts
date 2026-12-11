@@ -1,4 +1,5 @@
 import { dateTimeLabel } from './format'
+import type { MailImageLimits } from './mail-images'
 
 export type MailKind = 'NOTICE' | 'SESSION' | 'REMINDER'
 export type SourceType = 'LEAVE' | 'UNIFORM_REQUEST' | 'RETURN_REQUEST' | 'LOAN' | 'SESSION'
@@ -7,6 +8,7 @@ export type MailTemplate = MailCopy & { id: string; name: string }
 export type Recipient = { id: string; displayName: string; email: string | null; hasEmail: boolean }
 export interface MailContext {
   canCompose: boolean; canNotifySessions: boolean; mailEnabled: boolean; from?: string
+  imageLimits?: MailImageLimits
   members: (Recipient & { squadIds: string[]; squadronIds: string[]; groupIds: string[] })[]
   groups: { id: string; name: string; kind: 'SQUAD' | 'SQUADRON' | 'GROUP' }[]
 }
@@ -17,6 +19,7 @@ export interface MailSource {
 export interface MailPreview {
   previewHash: string; title: string; body: string; coolingUntil: string | null
   emailCount: number; recipients: Recipient[]
+  images?: { position: number; filename: string; contentType: string; size: number }[]
   emailPreview?: { subject: string; text: string; fromAddress: string; personalizedLinks: boolean; recipientName: string }
   sessionSummary?: { totalParticipants: number; approvedLeaveCount: number; recordedLeaveCount: number; missingEmailCount: number }
 }
@@ -26,6 +29,10 @@ export type MailDraft = {
 }
 export interface SentMail {
   id: string; title: string; createdAt: string; total: number; submitted: number; queued: number; failed: number; uncertain: number
+}
+export interface SentMailDetail {
+  id: string; title: string; body: string
+  images?: { position: number; filename: string }[]
 }
 
 // Page instances share this module. Keep an unknown submission recoverable during this
@@ -100,7 +107,7 @@ export const builtIn: Record<MailKind, MailTemplate[]> = {
   ],
 }
 
-export function mailDraft(kind: MailKind, copy: MailCopy, ids: string[], source: MailSource | undefined, dueDate: string, dueTime: string): MailDraft {
+export function mailDraft(kind: MailKind, copy: MailCopy, ids: string[], source: MailSource | undefined, dueDate: string, dueTime: string, hasImages = false): MailDraft {
   const draft: MailDraft = {}
   if (kind !== 'SESSION' && dueDate) {
     const time = new Date(dueDate + 'T' + dueTime + ':00+08:00')
@@ -110,7 +117,7 @@ export function mailDraft(kind: MailKind, copy: MailCopy, ids: string[], source:
   const title = copy.title.trim()
   const body = copy.body.trim()
   if (kind === 'NOTICE') {
-    if (!title || !body) throw new Error('请填写主题和正文')
+    if (!title || !body && !hasImages) throw new Error('请填写主题，并填写正文或添加图片')
     if (!ids.length || ids.length > 500) throw new Error('请选择 1 至 500 名收件人')
     return { ...draft, title, body, recipientIds: [...ids].sort() }
   }

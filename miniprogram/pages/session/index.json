@@ -1,1 +1,4 @@
-{ "navigationBarTitleText": "场次详情" }
+{
+  "navigationBarTitleText": "场次详情",
+  "usingComponents": { "session-actions": "/components/session-actions/index" }
+}
