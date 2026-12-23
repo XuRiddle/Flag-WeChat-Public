@@ -1,0 +1,72 @@
+<skin-shell>
+  <view class="page with-footer">
+    <page-state wx:if="{{!roster}}" loading="{{busy === 'load'}}" error="{{error}}" bind:retry="load" />
+    <view wx:elif="{{saved}}" class="card stack">
+      <text class="heading">名单已保存</text>
+      <navigator class="btn" open-type="redirect" url="/pages/session/index?id={{id}}&view=managed">查看{{label}}考勤</navigator>
+    </view>
+    <view wx:else class="stack">
+      <view class="card">
+        <view class="row between section-top">
+          <view class="grow">
+            <text class="heading wrap">{{roster.name}}</text>
+            <text wx:if="{{day}}" class="meta">{{day}} · {{label}}</text>
+          </view>
+          <text class="pill {{preview ? 'ok' : ''}}">{{preview ? '2 / 2　核对变动' : '1 / 2　选择队员'}}</text>
+        </view>
+        <view class="summary">
+          <view><text class="number">{{roster.participantIds.length}}</text><text>原名单</text></view>
+          <view><text class="number plus">+{{addedCount}}</text><text>新增</text></view>
+          <view><text class="number minus">−{{removedCount}}</text><text>移出</text></view>
+          <view><text class="number accent">{{selected.length}}</text><text>调整后</text></view>
+        </view>
+      </view>
+      <view wx:if="{{error}}" class="notice error">
+        <text class="wrap">{{error}}</text>
+        <button class="link-btn reload" bindtap="load" loading="{{busy === 'load'}}" disabled="{{busy}}">重新读取名单</button>
+      </view>
+      <view hidden="{{!!preview}}">
+        <view class="card">
+          <text class="heading">{{kind === 'TRAINING' ? '选择参训人员' : '选择出任务人员'}}</text>
+          <text class="meta section-top">{{kind === 'TRAINING' ? '仅调整本场训练。' : ''}}勾选加入，取消勾选移出。已有考勤或关联请假的队员须保留。</text>
+          <task-member-picker members="{{roster.members}}" selected-ids="{{selected}}" disabled="{{!!busy || !!preview}}" bind:selection="chooseParticipants" />
+        </view>
+      </view>
+      <block wx:if="{{preview}}">
+        <view wx:if="{{preview.added.length}}" class="card">
+          <text class="heading plus section-top">新增 {{preview.added.length}} 人</text>
+          <view wx:for="{{preview.added}}" wx:key="id" class="change-row">
+            <text class="strong wrap">{{item.displayName}}</text>
+            <text wx:if="{{item.account !== item.displayName}}" class="small muted wrap">　{{item.account}}</text>
+            <text wx:if="{{item.transfer}}" class="meta accent wrap">{{item.transfer}}</text>
+          </view>
+          <view wx:if="{{preview.transferLeaveCount}}" class="notice">
+            {{preview.transferLeaveCount}} 条请假将随队员转入本场{{label}}，保留审批状态，按本场规则计分。
+          </view>
+        </view>
+        <view wx:if="{{preview.removed.length}}" class="card">
+          <text class="heading minus section-top">移出 {{preview.removed.length}} 人</text>
+          <view wx:for="{{preview.removed}}" wx:key="id" class="change-row">
+            <text class="strong wrap">{{item.displayName}}</text>
+            <text wx:if="{{item.account !== item.displayName}}" class="small muted wrap">　{{item.account}}</text>
+          </view>
+          <text class="meta">{{kind === 'TASK' ? '移出后个人任务安排会更新。' : ''}}移出的队员不会自动恢复到此前的训练。</text>
+        </view>
+        <view wx:if="{{kind === 'TRAINING'}}" class="notice info">本场考勤、请假和后续提醒按新名单办理。中队、备赛小组成员和同批其他场次保持不变。</view>
+        <view class="notice info">保存后不会自动发送邮件。如需通知队员，请在场次详情另行发送提醒。</view>
+      </block>
+      <view class="footer">
+        <text wx:if="{{!selected.length || selected.length > 500}}" class="limit">{{label}}名单须保留 1 至 500 人</text>
+        <view wx:if="{{preview}}" class="row">
+          <button class="btn grow" bindtap="edit" disabled="{{busy}}">返回修改</button>
+          <button class="btn btn-primary grow" data-action="save" bindtap="submit" disabled="{{busy}}" loading="{{busy === 'save'}}">确认保存</button>
+        </view>
+        <view wx:else class="row">
+          <button class="btn grow" bindtap="cancel" disabled="{{busy}}">取消</button>
+          <button class="btn btn-primary grow" data-action="preview" bindtap="submit" disabled="{{busy || !canPreview}}"
+            loading="{{busy === 'preview'}}">预览变动</button>
+        </view>
+      </view>
+    </view>
+  </view>
+</skin-shell>

@@ -1,1 +1,4 @@
+.registration-message { margin-bottom: 20rpx; }
+.registration-edit { display: inline-flex; }
 .role-choice { min-height: 88rpx; padding: 8rpx 0; }
+.role-choice + .role-choice { border-top: 1rpx solid var(--flag-divider); }

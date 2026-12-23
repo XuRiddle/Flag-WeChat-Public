@@ -1,9 +1,17 @@
-.asset-actions, .queue-link { margin-bottom: 20rpx; }
-.stock-search { margin-top: 20rpx; }
-.stock-card { padding-top: 8rpx; padding-bottom: 8rpx; }
-.stock-title { min-height: 104rpx; }
-.stock-title + view { border-top: 1rpx solid var(--flag-divider); padding: 8rpx 0; }
-.stock-numbers { min-width: 116rpx; text-align: right; }
-.stock-numbers .meta { font-size: 20rpx; }
-.available { color: var(--flag-accent-ink); font-size: 34rpx; font-weight: 700; }
-.variant-action { min-height: 76rpx; justify-content: flex-start; padding-left: 0; }
+.asset-actions { margin-bottom: 28rpx; }
+.stock-header { padding: 20rpx 0; font-size: 25rpx; color: var(--flag-muted); border-bottom: 1rpx solid var(--flag-divider); }
+.amount-heading { padding-right: 34rpx; }
+.stock-search { margin-bottom: 16rpx; }
+.asset-actions.has-queue { margin-bottom: 14rpx; }
+.stock-queue { margin-bottom: 28rpx; }
+.stock-title { min-height: 115rpx; }
+.stock-item + .stock-item { border-top: 1rpx solid var(--flag-divider); }
+.stock-numbers { min-width: 112rpx; text-align: right; font-variant-numeric: tabular-nums; }
+.available { color: var(--flag-accent-ink); font-size: 36rpx; font-weight: 700; }
+.stock-total { font-size: 25rpx; }
+.stock-expand { transform: rotate(90deg); }
+.stock-expand.expanded { transform: rotate(-90deg); }
+.stock-variants { border-radius: 16rpx; background: var(--flag-subtle); margin: 0 18rpx 18rpx; padding: 16rpx; }
+.variant-row { overflow-wrap: anywhere; }
+.variant-count { color: var(--flag-subtle-ink); font-variant-numeric: tabular-nums; text-align: right; }
+.variant-action { width: max-content; max-width: 100%; margin-left: auto; }

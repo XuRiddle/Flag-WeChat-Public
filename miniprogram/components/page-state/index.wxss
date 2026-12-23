@@ -1,2 +1,2 @@
-.error-box { display: flex; flex-direction: column; align-items: center; color: #922037; text-align: center; }
+.error-box { display: flex; flex-direction: column; align-items: center; color: var(--flag-danger-ink); text-align: center; }
 .retry-btn { margin-top: 6rpx; }

@@ -1,7 +1,7 @@
 import { api, hasSessionToken, HOME, login, takeLoginNotice } from '../../lib/api'
 import { parseLoginAppearance, type LoginAppearance } from '../../lib/login-appearance'
-import { currentSkin } from '../../lib/skin'
-import { messageOf, type Input } from '../../lib/ui'
+import { currentMode, currentSkin, isDark, modeOptions, selectMode, subscribeSkin } from '../../lib/skin'
+import { messageOf, navigationFrame, type Input, type Tap } from '../../lib/ui'
 
 const posterAnimationMs = 480
 
@@ -56,6 +56,7 @@ function coverFrameStyle(cover: Frame, portrait: Frame | null) {
 Page({
   data: {
     skin: currentSkin(), username: '', password: '', saving: false, error: '',
+    mode: currentMode(), dark: isDark(), modeOptions,
     crimsonStyle: 'static' as CrimsonPosterStyle, posterMotionEnabled: false,
     navTop: 28, navBarHeight: 36, navHeight: 72,
     loginReady: false, startupPoster: true,
@@ -63,6 +64,7 @@ Page({
     posterTimingStyle: `--poster-duration:${posterAnimationMs}ms;`,
   },
   appearanceLoad: 0,
+  stopWatchingSkin: undefined as (() => void) | undefined,
   savedCrimsonStyle: 'static' as CrimsonPosterStyle,
   savedPosterMotionEnabled: false,
   posterVersion: 0,
@@ -75,10 +77,11 @@ Page({
       wx.reLaunch({ url: HOME })
       return
     }
-    this.updateNavigation()
+    this.setData(navigationFrame())
+    this.stopWatchingSkin = subscribeSkin(() => this.setData({ mode: currentMode(), dark: isDark() }))
     this.setData({ loginReady: true, error: takeLoginNotice() })
   },
-  onResize() { if (this.data.loginReady) this.updateNavigation() },
+  onResize() { if (this.data.loginReady) this.setData(navigationFrame()) },
   async onShow() {
     if (!this.data.loginReady) return
     wx.hideHomeButton?.({ fail() {} })
@@ -104,22 +107,13 @@ Page({
     if (this.data.posterActive && !(this.data.startupPoster && this.data.posterExpanded)) this.restoreBanner()
   },
   onUnload() {
+    this.stopWatchingSkin?.()
     this.appearanceLoad++
     this.cancelPosterTransition()
   },
   fallbackArtwork() {
     this.savedCrimsonStyle = 'static'
     this.setData({ crimsonStyle: 'static' })
-  },
-
-  updateNavigation() {
-    const capsule = wx.getMenuButtonBoundingClientRect()
-    if (capsule && capsule.top > 0 && capsule.height > 0) {
-      this.setData({ navTop: capsule.top, navBarHeight: capsule.height, navHeight: capsule.bottom + 8 })
-      return
-    }
-    const top = (wx.getSystemInfoSync().statusBarHeight || 0) + 6
-    this.setData({ navTop: top, navBarHeight: 36, navHeight: top + 44 })
   },
 
   async openPoster() {
@@ -185,6 +179,10 @@ Page({
     })
   },
 
+  chooseMode(event: Tap) {
+    if (this.data.saving || this.data.posterActive) return
+    selectMode(event.currentTarget.dataset.mode)
+  },
   usernameInput(event: Input) { this.setData({ username: event.detail.value, error: '' }) },
   passwordInput(event: Input) { this.setData({ password: event.detail.value, error: '' }) },
 

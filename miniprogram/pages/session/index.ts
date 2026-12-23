@@ -2,13 +2,14 @@ import { api, ApiError, requireUser } from '../../lib/api'
 import { canReadSchedule, chinaDate, memberLabel, statusInfo } from '../../lib/format'
 import { attendanceAccess, scheduleCard, type ScheduleCard } from '../../lib/schedule'
 import type { Training } from '../../lib/types'
+import { canEditSession, type EditSession } from '../../lib/session-editor'
 import { confirmAction, feedback, messageOf, routeParam, type Input, type NumberPicker, type Tap } from '../../lib/ui'
 
 interface Participant {
   id: string; displayName: string; memberType: string; isMe?: boolean; orgUnit?: string | null
   attendanceStatus?: string; hasApprovedLeave?: boolean; notes?: string | null; canEditAttendance?: boolean
 }
-interface ManagedSession extends Training { revision: number; canManageEntireAudience?: boolean; memberScopeLimited?: boolean }
+type ManagedSession = EditSession
 interface StatusOption { value: string; label: string }
 interface RosterMember extends Participant { roleLabel: string; currentLabel: string }
 interface Draft { status: string; label: string; notes: string; needsReview?: boolean }
@@ -49,6 +50,7 @@ Page({
     members: [] as RosterMember[], visible: [] as RosterMember[], options: [] as StatusOption[],
     categories, category: 'all' as Category, categoryLabel: '', categoryCount: 0, categoryDraftCount: 0, reviewCount: 0,
     filter: 'ALL', search: '', leaveCount: 0, exceptionCount: 0, canRemind: false, canChangeSession: false,
+    sessionForEdit: null as EditSession | null, showSessionEditor: false, canAdjustRoster: false,
     editingId: '', editOptions: [] as StatusOption[], editIndex: 0, editNotes: '',
     drafts: {} as Record<string, Draft>, draftCount: 0, overrides: 0, confirmed: false,
   },
@@ -57,13 +59,13 @@ Page({
     this.setData({ id: routeParam(query.id), requestedManaged: query.view === 'managed' })
   },
   onShow() {
-    if (!this.data.draftCount) return this.load()
+    if (!this.data.draftCount && !this.data.showSessionEditor) return this.load()
     return undefined
   },
   async onPullDownRefresh() { try { await this.refresh() } finally { wx.stopPullDownRefresh() } },
 
   async refresh() {
-    if (this.data.saving || this.data.busy) return
+    if (this.data.saving || this.data.busy || this.data.showSessionEditor) return
     if (this.data.error && this.data.draftCount) return this.load(true)
     if (this.data.draftCount && !await confirmAction('刷新考勤', '刷新会清除尚未保存的本次修改。')) return
     await this.load()
@@ -82,6 +84,8 @@ Page({
       let card: ScheduleCard
       let editable = false
       let canChangeSession = false
+      let canAdjustRoster = false
+      let sessionForEdit: EditSession | null = null
       let memberScopeLimited = false
       let recordedCount = 0
       let revision = 0
@@ -101,6 +105,10 @@ Page({
           && card.sessionStatus !== 'FINALIZED' && card.sessionStatus !== 'CANCELLED'
         canChangeSession = write && result.session.canManageEntireAudience !== false
           && ['ACTIVE', 'REVIEW'].includes(card.semesterStatus ?? '') && card.sessionStatus !== 'FINALIZED'
+        if (write && card.kind === 'TRAINING' && canEditSession(result.session)) sessionForEdit = result.session
+        canAdjustRoster = write && result.session.canManageEntireAudience === true && canEditSession(result.session)
+          && card.sessionType === card.kind
+          && (card.kind === 'TRAINING' ? !card.taskSize : card.taskSize === 'LARGE' || card.taskSize === 'SMALL')
       } else {
         const result = await api<Training & { participants: Participant[] }>('/training-schedule/' + id)
         card = scheduleCard(result)
@@ -115,8 +123,8 @@ Page({
       const removedCount = keepDrafts ? Object.keys(this.data.drafts).length - Object.keys(drafts).length : 0
       const canRemind = canChangeSession && editable && ['OPEN', 'PLANNED'].includes(card.sessionStatus) && card.sessionDate >= chinaDate()
       this.setData({
-        managed, card, options, editable, memberScopeLimited, members, recordedCount, revision, canRemind, canChangeSession,
-        category: managed && card.kind === 'TRAINING' ? this.data.category : 'all',
+        managed, card, options, editable, memberScopeLimited, members, recordedCount, revision, canRemind, canChangeSession, sessionForEdit,
+        canAdjustRoster, category: managed && card.kind === 'TRAINING' ? this.data.category : 'all',
         editingId: '', drafts, confirmed: false,
         actionError: removedCount ? removedCount + ' 人已无法登记，其待保存修改已移除。' : '',
       })
@@ -131,6 +139,27 @@ Page({
     if (!event.detail.erased) return this.load()
     const kind = this.data.card?.kind === 'TASK' ? 'TASK' : 'TRAINING'
     wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/attendance-manage/index?kind=' + kind }) })
+  },
+  openRoster() {
+    const { canAdjustRoster, card, id, draftCount, saving, busy, error, showSessionEditor } = this.data
+    if (!canAdjustRoster || !card || draftCount || saving || busy || error || showSessionEditor) return
+    wx.navigateTo({
+      url: '/pages/task-roster/index?id=' + id + '&kind=' + card.kind,
+      events: { saved: () => this.setData({ category: 'all', search: '', filter: 'ALL' }) },
+      fail: () => feedback('暂时无法打开场次名单，请返回后重试'),
+    })
+  },
+  openSessionEditor() {
+    if (!this.data.sessionForEdit || this.data.busy || this.data.saving || this.data.draftCount) return
+    this.setData({ showSessionEditor: true, editingId: '' })
+  },
+  closeSessionEditor() {
+    this.setData({ showSessionEditor: false })
+    return this.load()
+  },
+  sessionEdited(event: WechatMiniprogram.CustomEvent<{ message: string }>) {
+    feedback(event.detail.message)
+    return this.closeSessionEditor()
   },
 
   chooseFilter(event: Tap) { this.setData({ filter: event.currentTarget.dataset.filter }); this.filterRoster() },

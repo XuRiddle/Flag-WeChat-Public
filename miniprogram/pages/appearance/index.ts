@@ -2,6 +2,7 @@ import { api, ApiError, requireUser } from '../../lib/api'
 import { parseSeasonalSettings, publishSeasonalSettings, seasonalFields, seasonalKinds, type SeasonalSettings } from '../../lib/seasonal-effects'
 import { christmasFields, christmasSwitches, parseChristmasDecor, publishChristmasDecor, type ChristmasDecor } from '../../lib/christmas-decor'
 import { crimsonStyles, parseLoginAppearance, type LoginAppearance } from '../../lib/login-appearance'
+import { canManageDeveloperSettings } from '../../lib/management-access'
 import { confirmAction, feedback, messageOf, type NumberPicker, type Tap } from '../../lib/ui'
 
 const sections = [
@@ -59,7 +60,11 @@ Page({
     try {
       const user = await requireUser({ memberOnly: true })
       if (!user || !this.active) return
-      if (user.systemAccessLevel !== 'DEVELOPER') throw new Error('当前账号无权维护全站外观')
+      if (!canManageDeveloperSettings(user)) {
+        this.setData({ authorized: false })
+        this.install(null)
+        throw new Error('当前账号无权维护全站外观')
+      }
       this.setData({ authorized: true })
       let config: Config | null
       try {

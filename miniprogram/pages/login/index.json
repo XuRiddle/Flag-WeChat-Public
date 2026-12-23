@@ -1,5 +1,9 @@
 {
   "navigationBarTitleText": "登录旗迹",
   "navigationStyle": "custom",
-  "enablePullDownRefresh": false
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "skin-shell": "/components/skin-shell/index",
+    "artwork-image": "/components/artwork-image/index"
+  }
 }

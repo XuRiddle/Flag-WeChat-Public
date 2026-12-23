@@ -1,14 +1,20 @@
 import { api, ApiError, discardApiTempFile, downloadApiFile, requireUser } from '../../lib/api'
 import { chinaDate, dateTimeLabel } from '../../lib/format'
 import { chooseMailImages, mailImageRequest, maxMailImages, parseImageLimits, validateImageSizes, type MailImage, type MailImageLimits } from '../../lib/mail-images'
-import { builtIn, eligibleMembers, forgetMailSubmission, lastMailSubmission, mailDraft, mailKinds, mailRequestId, mailSources,
-  rememberMailSubmission, type MailContext, type MailCopy,
-  type MailDraft, type MailKind, type MailPreview, type MailSource, type MailTemplate, type SentMail, type SentMailDetail } from '../../lib/notifications'
+import { builtIn, eligibleMembers, forgetMailSubmission, initialMailSchedule, lastMailSubmission, mailDraft, mailKinds, mailRequestId, mailSources,
+  rememberMailSubmission, sentMailDetail, sentMailRow, type MailContext, type MailCopy,
+  type MailDraft, type MailKind, type MailPreview, type MailSendMode, type MailSource, type MailSubmission, type MailTemplate,
+  type SentMail, type SentMailDetail } from '../../lib/notifications'
 import { confirmAction, messageOf, routeParam, type Input, type NumberPicker, type Tap } from '../../lib/ui'
 
 type Choice = { value: string; label: string }
 type Pending = { draft: MailDraft; requestId: string; previewHash: string; images: MailImage[] }
+type HistoryAction = 'cancel' | 'retry'
 const emptySource: Choice = { value: '', label: '请选择' }
+const historyActions = {
+  cancel: { title: '取消预约', prompt: '确定取消这批定时邮件？开始投递前可取消。' },
+  retry: { title: '重试失败邮件', prompt: '仅重新排队服务器允许重试的失败邮件，结果不确定的邮件不会重发。' },
+}
 
 Page({
   data: {
@@ -16,10 +22,12 @@ Page({
     kind: 'NOTICE' as MailKind, kinds: [] as ReturnType<typeof mailKinds>, title: '', body: '',
     sources: [emptySource], sourceIndex: 0, groups: ['全部范围'], groupIndex: 0, search: '',
     recipients: [] as { id: string; label: string; selected: boolean }[], matchedCount: 0, shown: 40, selectedIds: [] as string[],
-    dueDate: '', dueTime: '18:00', templates: ['选择模板'], templateIndex: 0, personalSelected: false, templateError: '',
-    preview: null as MailPreview | null, cooling: '', seconds: 0, history: false, historyBusy: false,
-    records: [] as (SentMail & { time: string })[], page: 1, more: false, historyError: '',
-    sentDetail: null as SentMailDetail | null, sentPreview: false,
+    dueDate: '', dueTime: '18:00', sendMode: 'IMMEDIATE' as MailSendMode, scheduleDate: '', scheduleTime: '',
+    templates: ['选择模板'], templateIndex: 0, personalSelected: false, templateError: '',
+    preview: null as MailPreview | null, previewSchedule: '', cooling: '', seconds: 0, history: false, historyBusy: false,
+    historyAction: '' as HistoryAction | '', historyNotice: '',
+    records: [] as ReturnType<typeof sentMailRow>[], page: 1, more: false, historyError: '',
+    sentDetail: null as ReturnType<typeof sentMailDetail> | null, sentPreview: false,
     imageLimits: null as MailImageLimits | null, images: [] as MailImage[], canSetImageLimits: false, choosingImages: false,
   },
   context: null as MailContext | null,
@@ -123,6 +131,14 @@ Page({
     const urls = this.data.images.map(item => item.path)
     if (urls.includes(current)) wx.previewImage({ current, urls })
   },
+  async refreshImageLimits() {
+    try {
+      const limits = parseImageLimits(await api<MailImageLimits>('/notifications/image-settings'))
+      if (limits && !this.unloaded) this.setData({ imageLimits: limits })
+    } catch {
+      // Keep the server's validation message when the settings cannot be refreshed.
+    }
+  },
 
   cancelCountdown() {
     if (this.timer !== undefined) clearInterval(this.timer)
@@ -139,7 +155,7 @@ Page({
     this.revision++
     this.requestId = ''
     this.pending = null
-    this.setData({ preview: null, cooling: '', actionError: '', notice: '' })
+    this.setData({ preview: null, previewSchedule: '', cooling: '', actionError: '', notice: '' })
   },
   chooseKind(event: Tap) {
     const kind = this.data.kinds.find(item => item.value === event.currentTarget.dataset.kind)?.value
@@ -172,6 +188,20 @@ Page({
     if (this.data.busy) return
     this.invalidate()
     this.setData({ dueDate: '' })
+  },
+  chooseSendMode(event: Tap) {
+    const { mode } = event.currentTarget.dataset
+    if (this.data.busy || this.data.sendMode === mode || mode !== 'IMMEDIATE' && mode !== 'SCHEDULED') return
+    this.invalidate()
+    const initial = mode === 'SCHEDULED' && !this.data.scheduleDate ? initialMailSchedule() : {}
+    this.setData({ sendMode: mode, today: chinaDate(), ...initial })
+  },
+  setSchedule(event: Input) {
+    const field: unknown = event.currentTarget.dataset.field
+    if (this.data.busy || this.data.sendMode !== 'SCHEDULED'
+      || field !== 'scheduleDate' && field !== 'scheduleTime' || this.data[field] === event.detail.value) return
+    this.invalidate()
+    this.setData({ [field]: event.detail.value })
   },
 
   refreshRecipients() {
@@ -255,39 +285,50 @@ Page({
     this.cancelCountdown()
     const version = ++this.revision
     this.pending = null
-    this.setData({ busy: 'preview', actionError: '', notice: '', preview: null, cooling: '' })
+    this.setData({ busy: 'preview', actionError: '', notice: '', preview: null, previewSchedule: '', cooling: '' })
     try {
-      const { kind, selectedIds, dueDate, dueTime, sources, sourceIndex } = this.data
+      const { kind, selectedIds, dueDate, dueTime, sources, sourceIndex, sendMode, scheduleDate, scheduleTime } = this.data
       const source = this.allSources.find((item: MailSource) => item.sourceType + ':' + item.id === sources[sourceIndex]?.value)
       const images = [...this.data.images]
       if (images.length && !this.data.imageLimits) throw new Error('邮件图片设置已更新，请移除图片后重新预览')
-      const draft = mailDraft(kind, this.data, selectedIds, source, dueDate, dueTime, images.length > 0)
+      const schedule = sendMode === 'SCHEDULED' ? { date: scheduleDate, time: scheduleTime } : undefined
+      const draft = mailDraft(kind, this.data, selectedIds, source, dueDate, dueTime, images.length > 0, schedule)
       const preview = images.length && this.data.imageLimits
         ? await mailImageRequest<MailPreview>('/notifications/preview', draft, images, this.data.imageLimits)
         : await api<MailPreview>('/notifications/preview', { method: 'POST', data: draft })
+      const incompatible = draft.scheduledAt ? Date.parse(preview.scheduledAt ?? '') !== Date.parse(draft.scheduledAt) : Boolean(preview.scheduledAt)
+      if (incompatible) {
+        throw new Error(draft.scheduledAt ? '服务器未确认计划发送时间，无法提交预约' : '发送方式与预览不符，请重新预览')
+      }
       const priorId = this.priorSubmission(preview.previewHash)
       const requestId = priorId || this.requestId || await mailRequestId()
       if (!this.visible || version !== this.revision) return
       this.requestId = requestId
       this.pending = { draft, requestId, previewHash: preview.previewHash, images }
-      this.setData({ preview, cooling: dateTimeLabel(preview.coolingUntil),
+      this.setData({ preview, previewSchedule: dateTimeLabel(preview.scheduledAt), cooling: dateTimeLabel(preview.coolingUntil),
         notice: priorId ? '这封邮件上次的提交结果尚待确认。可查看发送记录，重试将使用同一提交编号。' : '' }, () => {
         if (this.visible && this.pending) wx.pageScrollTo({ selector: '#mail-preview', duration: 200 })
       })
     } catch (error) {
       if (this.visible && version === this.revision) this.setData({ actionError: messageOf(error) }, () => this.showFeedback())
+      if (!this.unloaded && error instanceof ApiError && error.status === 422) await this.refreshImageLimits()
     }
     finally { if (!this.unloaded) this.setData({ busy: '' }) }
   },
   confirmSend() {
     if (this.timer !== undefined) {
       this.cancelCountdown()
-      this.setData({ notice: '已撤销发送。' })
+      this.setData({ notice: this.pending?.draft.scheduledAt ? '已撤销本次预约提交。' : '已撤销发送。' })
       return
     }
     const preview = this.data.preview
     const pending = this.pending
     if (!this.visible || !this.data.ready || this.data.history || this.data.busy || !this.data.mailEnabled || !pending || !preview?.emailCount || preview.coolingUntil) return
+    if (pending.draft.scheduledAt && Date.parse(pending.draft.scheduledAt) <= Date.now() && !this.priorSubmission(pending.previewHash)) {
+      this.invalidate()
+      this.setData({ actionError: '计划发送时间已过，请重新选择时间并预览。' }, () => this.showFeedback())
+      return
+    }
     const deadline = Date.now() + 3000
     this.setData({ seconds: 3, notice: '', actionError: '' })
     const timer = setInterval(() => {
@@ -316,43 +357,51 @@ Page({
       const data = { ...pending.draft, requestId, previewHash: pending.previewHash }
       if (pending.images.length && !this.data.imageLimits) throw new Error('邮件图片设置已更新，请重新预览')
       const result = pending.images.length && this.data.imageLimits
-        ? await mailImageRequest<{ message: string }>('/notifications', data, pending.images, this.data.imageLimits)
-        : await api<{ message: string }>('/notifications', { method: 'POST', data })
+        ? await mailImageRequest<MailSubmission>('/notifications', data, pending.images, this.data.imageLimits)
+        : await api<MailSubmission>('/notifications', { method: 'POST', data })
       forgetMailSubmission(key, requestId)
       if (!this.unloaded) {
         this.invalidate()
-        this.setData({ notice: result.message, images: [] }, () => this.showFeedback())
+        const notice = result.cancelledAt
+          ? '已恢复原预约记录，该预约已经取消。' : result.message
+        this.setData({ notice, images: [] }, () => this.showFeedback())
       }
     } catch (error) {
-      const rejected = error instanceof ApiError && [400, 403, 404, 409].includes(error.status)
+      const rejected = error instanceof ApiError && [400, 403, 404, 409, 422].includes(error.status)
       if (rejected) forgetMailSubmission(key, requestId)
       if (!this.unloaded) {
         if (rejected) {
           this.pending = null
-          this.setData({ preview: null })
+          this.setData({ preview: null, previewSchedule: '' })
         }
         this.setData({ actionError: messageOf(error) + (this.pending ? '。可查看发送记录，或保留当前预览重试。' : '') }, () => this.showFeedback())
       }
+      if (!this.unloaded && error instanceof ApiError && error.status === 422) await this.refreshImageLimits()
     } finally { if (!this.unloaded) this.setData({ busy: '' }) }
   },
 
+  chooseMailView(event: Tap) {
+    const view = event.currentTarget.dataset.view
+    if (this.data.busy || view !== 'compose' && view !== 'history' || (view === 'history') === this.data.history) return
+    return this.toggleHistory()
+  },
   toggleHistory() {
-    if (!this.data.authenticated || this.data.busy === 'sending') return
+    if (!this.data.authenticated || this.data.busy === 'sending' || this.data.historyAction) return
     this.cancelCountdown()
     this.revision++
     this.historyVersion++
     const history = !this.data.history
     this.clearSentFiles()
-    this.setData({ history, historyBusy: false, sentDetail: null, sentPreview: false })
+    this.setData({ history, historyBusy: false, historyNotice: '', sentDetail: null, sentPreview: false })
     if (history) return this.loadHistory(1)
   },
   async loadHistory(page: number) {
     const version = ++this.historyVersion
     this.setData({ historyBusy: true, historyError: '' })
     try {
-      const result = await api<{ items: SentMail[]; hasMore: boolean }>('/notifications?box=sent&page=' + page)
+      const result = await this.fetchHistory(page)
       if (this.unloaded || version !== this.historyVersion) return
-      this.setData({ page, more: result.hasMore, records: result.items.map(row => ({ ...row, time: dateTimeLabel(row.createdAt) })) })
+      this.setData({ page, ...result })
     } catch (error) { if (!this.unloaded && version === this.historyVersion) this.setData({ historyError: messageOf(error) }) }
     finally { if (!this.unloaded && version === this.historyVersion) this.setData({ historyBusy: false }) }
   },
@@ -360,6 +409,10 @@ Page({
     if (this.data.historyBusy) return
     const delta = Number(event.currentTarget.dataset.delta)
     if (delta === 0 || (delta === -1 && this.data.page > 1) || (delta === 1 && this.data.more)) return this.loadHistory(this.data.page + delta)
+  },
+  async fetchHistory(page: number) {
+    const result = await api<{ items: SentMail[]; hasMore: boolean }>('/notifications?box=sent&page=' + page)
+    return { more: result.hasMore, records: result.items.map(sentMailRow) }
   },
 
   clearSentFiles() {
@@ -372,24 +425,59 @@ Page({
     const id = routeParam(event.currentTarget.dataset.id)
     if (!id || this.data.historyBusy || !this.data.history || !this.data.records.some(row => row.id === id)) return
     const version = ++this.historyVersion
-    this.setData({ historyBusy: true, historyError: '' })
+    this.setData({ historyBusy: true, historyError: '', historyNotice: '' })
     try {
       const result = await api<SentMailDetail>('/notifications/' + id)
-      if (!this.unloaded && version === this.historyVersion) this.setData({ sentDetail: result })
+      if (!this.unloaded && version === this.historyVersion) this.setData({ sentDetail: sentMailDetail(result) })
     } catch (error) {
       if (!this.unloaded && version === this.historyVersion) this.setData({ historyError: messageOf(error) })
     } finally { if (!this.unloaded && version === this.historyVersion) this.setData({ historyBusy: false }) }
   },
   closeSentMail() {
+    if (this.data.historyAction) return
     this.historyVersion++
     this.clearSentFiles()
     this.setData({ sentDetail: null, sentPreview: false, historyError: '', historyBusy: false })
+  },
+  async manageSentMail(event: Tap) {
+    const action: unknown = event.currentTarget.dataset.action
+    const detail = this.data.sentDetail
+    if (!detail || !this.visible || !this.data.history || this.data.historyBusy || this.data.sentPreview
+      || action !== 'cancel' && action !== 'retry' || !(action === 'cancel' ? detail.canCancel : detail.canRetry)) return
+    const id = routeParam(detail.id)
+    if (!id) return
+    const version = ++this.historyVersion
+    this.setData({ historyBusy: true, historyAction: action, historyError: '', historyNotice: '' })
+    try {
+      const { title, prompt } = historyActions[action]
+      if (!await confirmAction(title, prompt) || !this.visible || version !== this.historyVersion) return
+      let historyNotice = ''
+      let historyError = ''
+      try {
+        const result = await api<{ message: string }>('/notifications/' + id + '/' + action, { method: 'POST' })
+        historyNotice = result.message
+      } catch (error) {
+        historyError = messageOf(error)
+      }
+      if (this.unloaded || version !== this.historyVersion) return
+      const [current, history] = await Promise.allSettled([
+        api<SentMailDetail>('/notifications/' + id), this.fetchHistory(this.data.page),
+      ])
+      if (this.unloaded || version !== this.historyVersion) return
+      const sentDetail = current.status === 'fulfilled' ? sentMailDetail(current.value)
+        : { ...detail, canCancel: false, canRetry: false }
+      this.setData({ sentDetail, historyNotice,
+        historyError: historyError || (current.status === 'rejected' || history.status === 'rejected' ? '读取最新发送状态失败，请返回发送记录刷新。' : ''),
+        ...(history.status === 'fulfilled' ? history.value : {}) })
+    } finally {
+      if (!this.unloaded && version === this.historyVersion) this.setData({ historyBusy: false, historyAction: '' })
+    }
   },
   async showSentImage(event: Tap) {
     const index = Number(event.currentTarget.dataset.position)
     const detail = this.data.sentDetail
     const files = this.sentFiles
-    if (!files || !detail?.images?.some(item => item.position === index) || this.data.sentPreview || ![1, 2, 3, 4].includes(index)) return
+    if (!files || !detail?.images?.some(item => item.position === index) || this.data.sentPreview || this.data.historyAction || ![1, 2, 3, 4].includes(index)) return
     const version = this.historyVersion
     this.setData({ sentPreview: true, historyError: '' })
     try {

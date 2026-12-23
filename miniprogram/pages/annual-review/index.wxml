@@ -1,0 +1,98 @@
+<skin-shell hide-motion-overlays="{{true}}" hide-holiday-header="{{true}}">
+  <view class="page review">
+    <view wx:if="{{years.length}}" class="row between toolbar">
+      <picker range="{{years}}" value="{{yearIndex}}" bindtap="stop" bindchange="chooseYear" disabled="{{years.length === 1}}" aria-label="切换回顾年份">
+        <view class="row period">{{year}} 年<text wx:if="{{years.length > 1}}" class="chevron">›</text></view>
+      </picker>
+      <button wx:if="{{slides.length > 1}}" class="link-btn" bindtap="togglePlay" aria-pressed="{{playing}}">{{playing ? '暂停播放' : '自动播放'}}</button>
+      <picker wx:if="{{slides.length > 1}}" range="{{slides}}" range-key="title" value="{{current}}" bindtap="stop" bindchange="chooseChapter" aria-label="打开年度回顾目录">
+        <view class="row directory">目录<text class="muted">{{current + 1}} / {{slides.length}}</text></view>
+      </picker>
+    </view>
+    <page-state wx:if="{{!slides.length}}" loading="{{loading}}" error="{{error}}" empty="当前账号在这一年暂无可查看的回顾。" bind:retry="load" />
+    <block wx:else>
+      <view class="book {{theme}}" bindtouchstart="touchStart" bindtouchend="touchEnd">
+        <view class="progress" aria-hidden="true"><view style="width: {{(current + 1) * 100 / slides.length}}%;" /></view>
+        <block wx:for="{{slides}}" wx:key="key" wx:for-item="slide">
+          <view wx:if="{{current === index}}" class="sheet {{slide.kind}}">
+            <block wx:if="{{slide.kind === 'cover'}}">
+              <image class="portrait" src="{{theme === 'sunset' ? '/assets/crimson-cover.jpg' : '/assets/formation-cover.jpg'}}" mode="aspectFill" aria-hidden="true" />
+              <view class="veil" aria-hidden="true" />
+              <view class="cover-head">
+                <image class="emblem" src="/assets/flag-mark-white.png" mode="aspectFit" aria-hidden="true" />
+                <text class="edition">{{year}}</text>
+              </view>
+              <view class="cover-copy">
+                <text class="name wrap">致 {{displayName}}</text>
+                <text class="headline">{{theme === 'dawn' ? '黎明时分' : theme === 'sunset' ? '暮色中的队列' : '并肩的时光'}}</text>
+              </view>
+            </block>
+            <block wx:else>
+              <view class="imprint row">
+                <image class="emblem" src="/assets/flag-mark-white.png" mode="aspectFit" aria-hidden="true" />
+                <text>旗迹 · {{year}}</text>
+              </view>
+              <view class="content">
+                <text class="heading-line wrap">{{slide.title}}</text>
+                <block wx:if="{{slide.kind === 'training' || slide.kind === 'tasks'}}">
+                  <view class="lead"><text class="figure">{{slide.attended}}</text> 场出勤</view>
+                  <block wx:if="{{slide.recorded}}">
+                    <text wx:if="{{slide.dates}}" class="note">{{slide.dates}}，出勤 {{slide.days}} 天。</text>
+                    <view class="ratio"><view style="width: {{slide.share}}%;" /></view>
+                    <view class="row between note"><text>已登记 {{slide.recorded}} 场</text><text>出勤率 {{slide.share}}%</text></view>
+                    <text wx:if="{{slide.kind === 'training'}}" class="note">请假 {{slide.leave}} 场 · 缺勤 {{slide.absent}} 场</text>
+                  </block>
+                  <text wx:else class="note">这一年还没有相应的考勤记录。</text>
+                </block>
+                <block wx:elif="{{slide.kind === 'months'}}">
+                  <text class="note">{{slide.active ? '有 ' + slide.active + ' 个月留下了你的训练足迹。' : '这一年还没有训练出勤记录。'}}</text>
+                  <view class="chart" aria-label="每月训练出勤场次">
+                    <view wx:for="{{slide.bars}}" wx:key="month" class="column {{item.peak ? 'peak' : ''}}" aria-label="{{item.month}} 月出勤 {{item.count}} 场">
+                      <text>{{item.count}}</text>
+                      <view class="bar" style="height:{{item.height}}%; animation-delay: {{index * 40}}ms;" />
+                      <text class="month">{{item.month}}</text>
+                    </view>
+                  </view>
+                  <text class="chart-label">每月训练出勤（场）</text>
+                </block>
+                <block wx:elif="{{slide.kind === 'highlights'}}">
+                  <view class="lead"><text class="figure">{{slide.weeks}}</text> 周</view>
+                  <text wx:if="{{slide.weeks}}" class="note">这段日子里，每周你都至少参加了一次训练。</text>
+                  <text wx:else class="note">这一年还没有训练出勤记录。</text>
+                  <text wx:if="{{slide.date}}" class="milestone">{{slide.date}}，{{slide.count === 1 ? '你参加了这一年的第一次训练。' : '你一天参加了 ' + slide.count + ' 场训练。'}}</text>
+                </block>
+                <view wx:elif="{{slide.kind === 'duties'}}" class="contributions">
+                  <view wx:for="{{slide.duties}}" wx:key="label">
+                    <text class="figure">{{item.count}}</text> {{item.unit}}
+                    <text class="note">{{item.label}}</text>
+                  </view>
+                </view>
+                <block wx:elif="{{slide.kind === 'photos'}}">
+                  <view class="frame">
+                    <image wx:if="{{path}}" src="{{path}}" data-path="{{path}}" mode="aspectFit" class="photo" binderror="onImageError" aria-label="{{slide.caption || slide.title}}" />
+                    <view wx:elif="{{photoError}}" class="stack">
+                      <text class="note">{{photoError}}</text>
+                      <button class="btn" bindtap="loadPhoto">重试加载</button>
+                    </view>
+                    <text wx:else class="note">正在加载照片…</text>
+                  </view>
+                  <text wx:if="{{slide.caption}}" class="note wrap">{{slide.caption}}</text>
+                </block>
+                <block wx:elif="{{slide.kind === 'closing'}}">
+                  <text class="letter wrap">{{slide.message || '谢谢你，和我们一起走过这一年。'}}</text>
+                  <view class="signature">国旗护卫队 · {{year}}</view>
+                </block>
+              </view>
+              <text class="byline wrap">{{displayName}}</text>
+            </block>
+          </view>
+        </block>
+      </view>
+      <view wx:if="{{slides.length > 1}}" class="row section">
+        <button wx:if="{{current}}" class="btn grow" bindtap="previous">上一页</button>
+        <button class="btn btn-primary grow" bindtap="next">{{current + 1 === slides.length ? '再看一次' : slides[current].kind === 'cover' ? '翻开回顾' : '下一页'}}</button>
+      </view>
+      <text wx:if="{{slides.length > 1}}" class="meta hint">左右滑动也可以翻页</text>
+    </block>
+  </view>
+</skin-shell>

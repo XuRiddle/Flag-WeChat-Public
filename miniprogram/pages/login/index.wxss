@@ -19,7 +19,9 @@ button.login-home {
   background: var(--flag-segment);
 }
 .login-home-icon image { width: 39rpx; height: 39rpx; }
+.login-home-dark image { filter: brightness(0) invert(1); }
 .login { padding-top: 14rpx; }
+.login-modes { margin-top: 32rpx; }
 .login-cover-slot { position: relative; height: 294rpx; }
 .cover-layout-probe { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 .login-cover {
@@ -118,7 +120,15 @@ button.poster-start {
   .login-cover.poster-layer, .poster-layer .cover-portrait,
   .cover-shade::after, .poster-expanded .poster-controls, .poster-controls { transition: none; }
 }
-.login-form { padding: 30rpx 4rpx 0; }
-.login-error { margin-bottom: 16rpx; }
-.login-links { margin-top: 12rpx; flex-wrap: wrap; }
-.login-links .link-btn { padding-left: 0; padding-right: 0; font-size: 26rpx; }
+.login-form { display: block; padding-top: 32rpx; }
+.login-fields { margin-bottom: 26rpx; }
+.login-field { min-height: 110rpx; gap: 28rpx; }
+.login-field + .login-field { border-top: 1rpx solid var(--flag-divider); }
+.login-field label { font-size: 29rpx; font-weight: 600; }
+.login-field input { height: 98rpx; font-size: 30rpx; color: var(--flag-ink); }
+.login-field:focus-within label { color: var(--flag-accent-ink); }
+.login-field .input-placeholder { color: var(--flag-muted); }
+.login-form .btn-primary { min-height: 96rpx; font-size: 31rpx; border-radius: 20rpx; }
+.login-error { margin-bottom: 18rpx; }
+.login-links { margin-top: 10rpx; flex-wrap: wrap; }
+.login-links .link-btn { padding-inline: 4rpx; font-size: 27rpx; font-weight: 550; }

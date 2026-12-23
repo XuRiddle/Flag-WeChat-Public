@@ -1,1 +1,7 @@
-{ "navigationBarTitleText": "场次考勤" }
+{
+  "navigationBarTitleText": "场次考勤",
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
+}

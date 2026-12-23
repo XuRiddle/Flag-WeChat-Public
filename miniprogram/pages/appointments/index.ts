@@ -1,5 +1,6 @@
 import { api, ApiError, requireUser } from '../../lib/api'
 import { memberLabel } from '../../lib/format'
+import { canReadAppointments } from '../../lib/management-access'
 import { departmentChoices, departmentTree, positionChoices, readCatalog, type AppointmentMember, type Appointments, type OrganizationCatalog } from '../../lib/organization'
 import { feedback, messageOf, routeParam, type Input, type NumberPicker } from '../../lib/ui'
 
@@ -32,6 +33,7 @@ Page({
     try {
       const user = await requireUser({ memberOnly: true })
       if (!user || !this.active) return
+      if (!canReadAppointments(user)) throw new Error('当前账号无权查看成员任职')
       const [catalog, result] = await Promise.all([readCatalog(), api<Appointments>('/organization/appointments')])
       if (!this.active) return
       if (!catalog) throw new Error('当前服务尚未启用自定义队伍架构')

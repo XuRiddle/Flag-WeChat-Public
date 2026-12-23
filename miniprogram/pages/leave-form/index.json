@@ -1,1 +1,8 @@
-{ "navigationBarTitleText": "申请请假", "enablePullDownRefresh": false }
+{
+  "navigationBarTitleText": "申请请假",
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
+}

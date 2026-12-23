@@ -1,6 +1,6 @@
 import { api, requireUser } from '../../lib/api'
 import { canReadSchedule, chinaDate } from '../../lib/format'
-import { attendanceAccess, compareSchedule, dayHeading, isoDate, monthDay, scheduleCard, shiftDays, startOfWeek, weekdays, type ScheduleCard } from '../../lib/schedule'
+import { attendanceAccess, compareSchedule, dayHeading, isoDate, monthDay, scheduleCard, shiftDays, startOfWeek, takeScheduleDay, weekdays, type ScheduleCard } from '../../lib/schedule'
 import type { Training, VisitorOverview } from '../../lib/types'
 import { messageOf, type Input, type Tap } from '../../lib/ui'
 import { selectSnowmanSlot } from '../../lib/christmas-decor'
@@ -20,19 +20,23 @@ Page({
   },
 
   onLoad() { this.setData({ snowman: selectSnowmanSlot(['calendar', 'filter']) }) },
-  onShow() { return this.load() },
+  onShow() {
+    const selectedDay = takeScheduleDay()
+    if (selectedDay) this.setData({ from: startOfWeek(selectedDay), selectedDay, kind: 'ALL', mine: false })
+    return this.load()
+  },
   async onPullDownRefresh() { try { await this.load() } finally { wx.stopPullDownRefresh() } },
 
   async load() {
     if (this.data.busy) return
     this.setData({ busy: true, loading: true, error: '', today: chinaDate() })
+    const from = this.data.from
     try {
       const user = await requireUser()
       if (!user) return
       const { read, write } = attendanceAccess(user)
       const observer = user.role === 'observer'
       const personal = !write && canReadSchedule(user)
-      const from = this.data.from
       const to = shiftDays(from, 6)
       let rows: Training[] = []
       let semester: Semester | null = null
@@ -47,6 +51,7 @@ Page({
       } else if (read) {
         rows = await api<Training[]>('/attendance/sessions')
       }
+      if (from !== this.data.from) return
       this.setData({
         ready: true, observer, canFilterMine: personal, managed: write || (!personal && read), canReadAttendance: read, semester,
         mine: personal && this.data.mine,
@@ -58,6 +63,7 @@ Page({
       this.updateAgenda()
     } finally {
       this.setData({ loading: false, busy: false })
+      if (from !== this.data.from) void this.load()
     }
   },
 

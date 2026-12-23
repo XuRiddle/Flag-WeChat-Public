@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "调整人员",
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "task-member-picker": "/components/task-member-picker/index",
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
+}

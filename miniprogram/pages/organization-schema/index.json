@@ -1,3 +1,7 @@
 {
-  "navigationBarTitleText": "队伍架构设置"
+  "navigationBarTitleText": "架构设置",
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
 }

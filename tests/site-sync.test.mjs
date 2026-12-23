@@ -18,7 +18,6 @@ test('注册读取自定义部门和跨部门职务，旧服务缺少目录时�
   const submitted = []
   const options = { accepting: true, allowedCategories: ['FORMAL'], message: '', semester: { name: '测试学期' } }
   const fields = await loadLibrary('profile-fields')
-  const colleges = await loadLibrary('colleges')
   const api = {
     ApiError,
     async api(path, optionsForRequest) {
@@ -32,6 +31,7 @@ test('注册读取自定义部门和跨部门职务，旧服务缺少目录时�
     },
   }
   const organization = await loadLibrary('organization', { api, 'profile-fields': fields })
+  const colleges = await loadLibrary('colleges')
   const page = await loadPage('registration', { api, colleges, organization, format: { memberLabel: name => name }, ui })
   await page.onLoad({})
   page.input(change('studentNo', '1234567890'))
@@ -100,14 +100,15 @@ test('小程序邮件预览按后端格式上传中文草稿和多张原图', as
   const api = { api: async (path, options) => { requests.push({ path, options }); return { ok: true } } }
   const notifications = { mailRequestId: async () => 'cb3f35b9-c594-4ce8-8cc0-1675dea2a32b' }
   const mail = await loadLibrary('mail-images', { api, notifications }, { wx, ArrayBuffer, Uint8Array })
-  const result = await mail.mailImageRequest('/notifications/preview', { title: '测试标题' }, [
+  const draft = { title: '测试标题', scheduledAt: '2030-12-12T02:00:00.000Z' }
+  const result = await mail.mailImageRequest('/notifications/preview', draft, [
     { path: '/one', name: '一.gif', size: gif.length }, { path: '/two', name: '二.png', size: png.length },
   ], { maxImageMiB: 3, maxTotalMiB: 8 })
   assert.equal(result.ok, true)
   assert.equal(requests[0].path, '/notifications/preview')
   const request = requests[0].options
   const form = await new Response(request.data, { headers: { 'Content-Type': request.contentType } }).formData()
-  assert.deepEqual(JSON.parse(form.get('draft')), { title: '测试标题' })
+  assert.deepEqual(JSON.parse(form.get('draft')), draft)
   const attachments = form.getAll('images')
   assert.deepEqual(attachments.map(file => file.type), ['image/gif', 'image/png'])
   assert.deepEqual(new Uint8Array(await attachments[0].arrayBuffer()), gif)

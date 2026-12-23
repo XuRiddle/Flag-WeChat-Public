@@ -73,6 +73,9 @@ test('限定转发范围和改写方式，拒绝无效路径', async t => {
   const cases = [
     ['/api/admin', {}],
     ['/api/profile', { method: 'POST' }],
+    ['/api/annual-review', { method: 'POST' }],
+    ['/api/annual-review/photos/invalid/image', {}],
+    ['/api/developer/annual-review', {}],
     ['/api/auth/login', { method: 'POST', headers: { 'X-HTTP-Method-Override': 'PATCH' } }],
     ['/api/auth/login', { method: 'POST', headers: { 'X-HTTP-Method-Override': 'DELETE' } }],
     ['/api/inbox', { headers: { 'X-HTTP-Method-Override': 'PATCH' } }],
@@ -103,6 +106,25 @@ test('保留查询参数，采用本机来源地址，不跟随上游重定向',
   const redirect = await fetch(endpoint + '/api/auth/me')
   assert.equal(redirect.status, 502)
   assert.match((await redirect.json()).message, /重定向/)
+})
+
+test('年度回顾图片按原字节返回，保留鉴权和禁止缓存', async t => {
+  const image = await readFile(new URL('../miniprogram/assets/formation-cover.jpg', import.meta.url))
+  const endpoint = await fixture(t, (request, response) => {
+    if (request.headers.authorization !== 'Bearer synthetic-fixture') {
+      response.writeHead(403)
+      response.end()
+      return
+    }
+    response.writeHead(200, { 'Content-Type': 'image/jpeg' })
+    response.end(image)
+  })
+  const url = endpoint + '/api/annual-review/photos/d97c4b78-bcd8-4cee-bae3-5818bd1bc519/image'
+  assert.equal((await fetch(url)).status, 403)
+  const response = await fetch(url, { headers: { Authorization: 'Bearer synthetic-fixture' } })
+  assert.equal(response.headers.get('content-type'), 'image/jpeg')
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), image)
 })
 
 test('日程与考勤只转发已接入的小程序路由', async t => {
@@ -165,6 +187,24 @@ test('组织与外观设置精确对应 Caddy 的请求方法，客户端 PATCH 
     ['PATCH', '/api/notifications/image-settings', true], ['DELETE', '/api/attendance/sessions/' + id, true],
     ['POST', '/api/attendance/sessions/' + id + '/cancel', true],
     ['GET', '/api/attendance/sessions/' + id + '/deletion-preview', true],
+    ['GET', '/api/attendance/sessions/' + id + '/task-roster', true],
+    ['POST', '/api/attendance/sessions/' + id + '/task-roster-preview', true],
+    ['PATCH', '/api/attendance/sessions/' + id + '/task-roster', true],
+    ['GET', '/api/tutorial/context', true], ['POST', '/api/tutorial/complete', true], ['POST', '/api/tutorial/skip', true],
+    ['GET', '/api/tutorial/skip', false], ['POST', '/api/tutorial/context', false], ['PATCH', '/api/tutorial/complete', false],
+    ['GET', '/api/attendance/sessions/invalid/task-roster', false],
+    ['GET', '/api/attendance/sessions/' + id + '/task-roster-preview', false],
+    ['POST', '/api/attendance/sessions/' + id + '/task-roster', false],
+    ['PATCH', '/api/attendance/sessions/' + id + '/task-roster-preview', false],
+    ['DELETE', '/api/attendance/sessions/' + id + '/task-roster', false],
+    ['GET', '/api/attendance/sessions/' + id + '/training-roster', true],
+    ['POST', '/api/attendance/sessions/' + id + '/training-roster-preview', true],
+    ['PATCH', '/api/attendance/sessions/' + id + '/training-roster', true],
+    ['GET', '/api/attendance/sessions/invalid/training-roster', false],
+    ['GET', '/api/attendance/sessions/' + id + '/training-roster-preview', false],
+    ['POST', '/api/attendance/sessions/' + id + '/training-roster', false],
+    ['PATCH', '/api/attendance/sessions/' + id + '/training-roster-preview', false],
+    ['DELETE', '/api/attendance/sessions/' + id + '/training-roster', false],
     ['POST', '/api/organization/members/' + id + '/appointments', false],
     ['PATCH', '/api/public/seasonal-effects', false], ['GET', '/api/developer/organization-schema/departments', false],
     ['PATCH', '/api/developer/organization-schema/positions/not_a_code', false],
@@ -219,6 +259,8 @@ test('计分只读，队员管理仅转发已接入的资料与归档操作', as
   const authorization = 'Bearer synthetic-fixture'
   const calls = [
     ['GET', '/api/scoring/summary'],
+    ['GET', '/api/annual-review?year=2026'],
+    ['GET', '/api/annual-review/photos/' + id + '/image'],
     ['GET', '/api/scoring/members/' + id + '/events'],
     ['GET', '/api/participation-statistics?semesterId=' + id],
     ['GET', '/api/participation-statistics/task-assignment?semesterId=' + id],
@@ -243,7 +285,11 @@ test('计分只读，队员管理仅转发已接入的资料与归档操作', as
     ['POST', '/api/members/' + id + '/password/reset'],
     ['POST', '/api/members/not-a-uuid/depart'],
     ['POST', '/api/members/import/confirm'],
-    ['POST', '/api/organization/squadrons'],
+    ['POST', '/api/organization/squadrons/invalid'],
+    ['POST', '/api/attendance/automation-settings'],
+    ['POST', '/api/notifications/invalid/cancel'],
+    ['POST', '/api/auth/preferences'],
+    ['DELETE', '/api/training-groups/not-an-id'],
   ]) {
     const response = await fetch(endpoint + path, { method })
     assert.equal(response.status, 404, path)

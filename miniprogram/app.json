@@ -1,5 +1,6 @@
 {
   "entryPagePath": "pages/login/index",
+  "darkmode": true,
   "pages": [
     "pages/index/index",
     "pages/training/index",
@@ -9,6 +10,9 @@
     "pages/password/index",
     "pages/inbox/index",
     "pages/session/index",
+    "pages/task-roster/index",
+    "pages/manual/index",
+    "pages/annual-review/index",
     "pages/leave/index",
     "pages/leave-form/index",
     "pages/asset-form/index",
@@ -16,6 +20,7 @@
     "pages/profile/index",
     "pages/registration/index",
     "pages/team/index",
+    "pages/team-management/index",
     "pages/appointments/index",
     "pages/attendance/index",
     "pages/attendance-manage/index",
@@ -39,6 +44,7 @@
     "enablePullDownRefresh": true
   },
   "tabBar": {
+    "custom": true,
     "color": "#696060",
     "selectedColor": "#b7192e",
     "backgroundColor": "#fffdf9",
@@ -69,12 +75,6 @@
         "selectedIconPath": "assets/tab-account-active.png"
       }
     ]
-  },
-  "usingComponents": {
-    "page-state": "/components/page-state/index",
-    "skin-shell": "/components/skin-shell/index",
-    "artwork-image": "/components/artwork-image/index",
-    "module-snowman": "/components/module-snowman/index"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",

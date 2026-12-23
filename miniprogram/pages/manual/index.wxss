@@ -1,0 +1,26 @@
+.introduction { background: linear-gradient(135deg, var(--flag-accent-tint), var(--flag-surface) 78%); }
+.emblem { flex: none; width: 86rpx; height: 86rpx; padding: 8rpx; border-radius: 50%; background: #fffaf4; }
+.manual-actions { margin: 26rpx 0 16rpx; }
+.chapters { margin: 16rpx 0 0; }
+.chapters .segment { padding: 10rpx 2rpx; }
+.article + .article { border-top: 1rpx solid var(--flag-divider); }
+.article .guide-toggle {
+  background: transparent; width: 100% !important; max-width: none; text-align: left;
+  color: var(--flag-ink); border-radius: 0;
+}
+.expanded { transform: rotate(90deg); }
+.guide-body { padding-bottom: 24rpx; }
+.guide-path {
+  display: flex; flex-wrap: wrap; gap: 6rpx 12rpx; padding: 16rpx 20rpx; border-radius: 12rpx;
+  font-size: 26rpx; color: var(--flag-accent-ink); background: var(--flag-accent-tint); font-weight: 550;
+}
+.guide-detail { font-size: 28rpx; line-height: 1.8; }
+.guide-jump {
+  min-height: 84rpx; margin-top: 16rpx; padding: 12rpx 20rpx; background: var(--flag-subtle);
+  color: var(--flag-accent-ink); border-radius: 14rpx; font-size: 27rpx; font-weight: 600;
+}
+.tour { padding: 32rpx; }
+.tour .title { margin-bottom: 22rpx; }
+.tour .guide-detail { margin: 24rpx 0; font-size: 30rpx; }
+.progress { height: 10rpx; margin: 20rpx 0 36rpx; border-radius: 8rpx; background: var(--flag-segment); }
+.progress > view { height: 100%; border-radius: inherit; background: var(--flag-accent); }

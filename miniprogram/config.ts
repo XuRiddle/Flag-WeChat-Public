@@ -7,7 +7,9 @@ export const endpoints = {
 
 // 如需加载高清素材，可启用自建站点的素材清单。
 export const remoteArtworkEnabled = false
-export const localArtworkSite = 'http://127.0.0.1:5174'
+// 部署本队 Word 版手册后，可在「用户手册」显示下载按钮。
+export const manualWordEnabled = false
+export const localArtworkSite = 'http://127.0.0.1:5173'
 
 export function apiBase(): string {
   const version = wx.getAccountInfoSync().miniProgram.envVersion

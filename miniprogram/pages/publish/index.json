@@ -1,1 +1,9 @@
-{ "navigationBarTitleText": "新建日程", "enablePullDownRefresh": false }
+{
+  "navigationBarTitleText": "新建日程",
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "task-member-picker": "/components/task-member-picker/index",
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
+}

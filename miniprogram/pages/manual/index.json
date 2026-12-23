@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "用户手册",
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
+}

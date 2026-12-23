@@ -40,15 +40,14 @@
     </view>
   </block>
   <block wx:else>
-    <view class="page-heading">
-      <text class="title">志愿计分</text>
-      <text wx:if="{{tab}}" class="meta">{{tab === 'score' ? scoreScope : reportScope}}{{semesterName ? ' · ' + semesterName : ''}}</text>
+    <text wx:if="{{tab === 'attendance' && tabs.length === 1}}" class="heading section-top">我的考勤</text>
+    <text wx:if="{{tab && tab !== 'attendance'}}" class="page-context">{{tab === 'score' ? scoreScope : reportScope}}{{semesterName ? ' · ' + semesterName : ''}}</text>
+    <view wx:if="{{tab && tabs.length > 1}}" class="segments workspace-tabs">
+      <button wx:for="{{tabs}}" wx:key="value" class="segment {{tab === item.value ? 'active' : ''}}"
+        data-value="{{item.value}}" bindtap="chooseTab">{{item.label}}</button>
     </view>
-    <view wx:if="{{tab}}" class="stack">
-      <view class="segments">
-        <button wx:for="{{tabs}}" wx:key="value" class="segment {{tab === item.value ? 'active' : ''}}"
-          data-value="{{item.value}}" bindtap="chooseTab">{{item.label}}</button>
-      </view>
+    <personal-attendance wx:if="{{tab === 'attendance'}}" id="personal-attendance" />
+    <view wx:elif="{{tab}}" class="stack">
       <view wx:if="{{tab === 'assignment' && supportsMatrix}}" class="segments" aria-label="任务安排参考视图">
         <button wx:for="{{assignmentModes}}" wx:key="value" class="segment {{assignmentMode === item.value ? 'active' : ''}}" data-value="{{item.value}}" bindtap="chooseAssignmentMode">{{item.label}}</button>
       </view>
@@ -80,19 +79,19 @@
           </picker>
         </view>
         <view wx:if="{{tab === 'assignment' && activeSemester}}" class="row between candidate"><text class="small strong">仅看参与任务安排的队员</text>
-          <switch checked="{{candidatesOnly}}" bindchange="toggleCandidates" /></view>
-        <view class="row between results">
-          <text class="muted small">名单 · {{tab === 'score' ? scoreRows.length : tab === 'statistics' ? statisticsRows.length : assignmentCount}} 人</text>
-          <button wx:if="{{search || category || sort || period || size || monthIndex || !candidatesOnly}}" class="link-btn" bindtap="resetFilters">清除筛选</button>
-        </view>
+          <switch color="var(--flag-accent)" checked="{{candidatesOnly}}" bindchange="toggleCandidates" /></view>
+      </view>
+      <view class="row between results">
+        <text class="strong">名单 · {{tab === 'score' ? scoreRows.length : tab === 'statistics' ? statisticsRows.length : assignmentCount}} 人</text>
+        <button wx:if="{{search || category || sort || period || size || monthIndex || !candidatesOnly}}" class="link-btn btn-compact" bindtap="resetFilters">清除筛选</button>
       </view>
     </view>
-    <view class="results-block">
+    <view wx:if="{{tab !== 'attendance'}}" class="results-block">
       <page-state wx:if="{{loading || error}}" loading="{{loading}}" error="{{error}}" bind:retry="retry" />
       <block wx:elif="{{tab === 'score'}}">
         <view wx:if="{{!scoreRows.length}}" class="card empty">暂无符合筛选条件的计分</view>
-        <view wx:else class="card">
-          <button wx:for="{{scoreRows}}" wx:key="id" class="score-row divided row between tappable" data-id="{{item.id}}" bindtap="openScore">
+        <view wx:else class="menu-list">
+          <button wx:for="{{scoreRows}}" wx:key="id" class="score-row menu-row tappable" data-id="{{item.id}}" bindtap="openScore">
             <view class="grow">
               <text class="strong wrap">{{item.displayName}}</text>
               <text class="meta wrap">{{item.identity}}{{item.orgUnit ? ' · ' + item.orgUnit : ''}}</text>
@@ -124,7 +123,7 @@
         <block wx:elif="{{supportsMatrix && assignmentMode !== 'SUMMARY'}}">
           <view wx:if="{{!columns.length}}" class="card empty">暂无符合筛选条件的场次</view>
           <view wx:else class="card matrix-card">
-            <view class="matrix-caption"><text class="strong">{{sessionCount}} 场</text><text class="meta">横滑查看场次，轻点状态查看详情</text></view>
+            <view class="matrix-caption row between"><text class="strong">{{assignmentMode === 'TASK' ? '任务' : '训练'}} · {{sessionCount}} 场</text><text class="small muted">{{assignmentCount}} 人</text></view>
             <scroll-view class="matrix-scroll" style="height: {{132 + matrix.length * 78}}rpx" scroll-x="{{true}}" scroll-y="{{true}}" aria-label="逐场考勤表">
               <view class="matrix-table" style="width: {{168 + columns.length * 188}}rpx">
                 <view class="matrix-line matrix-header">

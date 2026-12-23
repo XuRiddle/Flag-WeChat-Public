@@ -25,6 +25,25 @@ export function startOfWeek(date: string) {
   return shiftDays(date, -((weekdayFor(date) + 6) % 7))
 }
 
+// switchTab cannot carry a query. Consume the selected day once when the calendar appears.
+let requestedDay = ''
+export function openScheduleDay(date: string) {
+  requestedDay = isoDate(date)
+  wx.switchTab({
+    url: '/pages/training/index',
+    fail() {
+      requestedDay = ''
+      wx.showToast({ title: '暂时无法打开日程', icon: 'none' })
+    },
+  })
+}
+
+export function takeScheduleDay() {
+  const day = requestedDay
+  requestedDay = ''
+  return day
+}
+
 export function monthDay(date: string) {
   return Number(date.slice(5, 7)) + '月' + Number(date.slice(8, 10)) + '日'
 }
@@ -39,9 +58,9 @@ export function sessionKind(session: Pick<Training, 'sessionType' | 'trainingPer
 
 export function attendanceAccess(user: User) {
   const managedRead = user.role !== 'observer' && user.capabilities.includes('attendance.read.managed')
-  const write = managedRead && user.capabilities.includes('attendance.manage')
+  const write = user.role !== 'observer' && user.capabilities.includes('attendance.manage')
   const squadRecords = user.role !== 'observer' && user.capabilities.includes('attendance.records.manage.squad')
-  return { read: managedRead || squadRecords, write, editRecords: write || squadRecords }
+  return { read: managedRead || write || squadRecords, write, editRecords: write || squadRecords }
 }
 
 export function scheduleCard(item: Training) {

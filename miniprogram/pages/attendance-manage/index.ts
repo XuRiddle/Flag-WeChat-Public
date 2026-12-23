@@ -1,8 +1,8 @@
-import { api, requireUser } from '../../lib/api'
+import { api, ApiError, requireUser } from '../../lib/api'
 import { dateLabel } from '../../lib/format'
 import { attendanceAccess, compareSchedule, isoDate, scheduleCard, type ScheduleCard } from '../../lib/schedule'
 import type { SessionType, Training } from '../../lib/types'
-import { messageOf, type Input, type NumberPicker, type Tap } from '../../lib/ui'
+import { messageOf, routeParam, type Input, type NumberPicker, type Tap } from '../../lib/ui'
 
 const sources = [
   { value: 'active', label: '未封账', path: '/attendance/sessions' },
@@ -13,12 +13,13 @@ const trainingKinds = ['全部类型', '小训练', '大训练', '特殊训练']
 const taskKinds = ['全部类型', '大任务', '小任务', '任务']
 
 function scopeLabel(session: ScheduleCard) {
-  if (session.targetGroupName) return '小组 · ' + session.targetGroupName
-  if (session.targetSquadronName) return '中队 · ' + session.targetSquadronName
-  return '全队训练'
+  if (session.targetGroupName) return '小组 · ' + session.audience
+  if (session.targetSquadronName) return '中队 · ' + session.audience
+  return session.audience + '训练'
 }
 
 Page({
+  requestedId: '',
   data: {
     kind: 'TRAINING' as SessionType, sources, source: 'active', ready: false, loading: true, busy: false,
     error: '', filterError: '', showFilters: false, from: '', to: '', fromLabel: '', toLabel: '',
@@ -27,7 +28,13 @@ Page({
   },
 
   onLoad(query) {
+    this.requestedId = routeParam(query.sessionId ?? query.id)
     if (query.kind === 'TASK') this.setData({ kind: 'TASK', categories: taskKinds })
+    const from = isoDate(query.from)
+    const to = isoDate(query.to)
+    if (!this.requestedId && from && to && from <= to) {
+      this.setData({ from, to, fromLabel: dateLabel(from), toLabel: dateLabel(to), showFilters: true })
+    }
   },
   onShow() { return this.load() },
   async onPullDownRefresh() { try { await this.load() } finally { wx.stopPullDownRefresh() } },
@@ -39,9 +46,27 @@ Page({
       const user = await requireUser({ memberOnly: true })
       if (!user) return
       if (!attendanceAccess(user).read) throw new Error('当前账号无权查看场次考勤')
+      const id = this.requestedId
+      if (id) {
+        try {
+          const summary = await api<Pick<Training, 'status' | 'sessionType' | 'finalizedAt'>>('/attendance/sessions/' + id + '/summary')
+          const kind = summary.sessionType === 'TASK' ? 'TASK' : 'TRAINING'
+          const source = summary.status === 'CANCELLED' ? 'cancelled' : summary.finalizedAt ? 'history' : 'active'
+          this.setData({ kind, categories: kind === 'TASK' ? taskKinds : trainingKinds, source })
+        } catch (error) {
+          if (!(error instanceof ApiError && [400, 404].includes(error.status))) throw error
+          // Older gateways can open the authorized detail directly.
+        }
+        this.requestedId = ''
+        wx.navigateTo({
+          url: '/pages/session/index?id=' + id + '&view=managed',
+          fail: () => this.setData({ error: '场次详情打开失败，请重新加载列表' }),
+        })
+        return
+      }
       const source = sources.find(item => item.value === this.data.source) ?? sources[0]
-      const result = await api<Training[]>(source.path)
-      const rows = result.map(item => scheduleCard({
+      const result = await api<Training[]>(source.path + '?sessionType=' + this.data.kind)
+      const rows = result.filter(item => source.value !== 'active' || (!item.finalizedAt && item.status !== 'CANCELLED')).map(item => scheduleCard({
         ...item,
         status: source.value === 'history' ? 'FINALIZED' : item.status,
       }))
@@ -58,8 +83,9 @@ Page({
   chooseKind(event: Tap) {
     if (this.data.busy) return
     const kind = event.currentTarget.dataset.kind === 'TASK' ? 'TASK' : 'TRAINING'
-    this.setData({ kind, categories: kind === 'TASK' ? taskKinds : trainingKinds, category: 0, scope: 0 })
-    this.refreshChoices()
+    if (kind === this.data.kind) return
+    this.setData({ kind, categories: kind === 'TASK' ? taskKinds : trainingKinds, category: 0, scope: 0, rows: [], visible: [] })
+    return this.load()
   },
 
   chooseSource(event: Tap) {

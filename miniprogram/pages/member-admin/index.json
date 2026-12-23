@@ -1,1 +1,7 @@
-{ "navigationBarTitleText": "队员管理" }
+{
+  "navigationBarTitleText": "队员管理",
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
+}

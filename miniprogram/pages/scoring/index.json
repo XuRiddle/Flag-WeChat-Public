@@ -1,1 +1,8 @@
-{ "navigationBarTitleText": "志愿计分" }
+{
+  "navigationBarTitleText": "志愿计分",
+  "usingComponents": {
+    "personal-attendance": "/components/personal-attendance/index",
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
+}

@@ -2,7 +2,6 @@
 <view class="page with-footer">
   <page-state wx:if="{{!ready}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
   <block wx:else>
-    <view class="page-heading"><text class="title">申请请假</text></view>
     <view wx:if="{{!options.length}}" class="card empty">暂无可申请请假的训练场次</view>
     <view wx:else class="card">
       <view class="field">

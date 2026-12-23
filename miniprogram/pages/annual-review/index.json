@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "年度回顾",
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
+}

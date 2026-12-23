@@ -1,1 +1,6 @@
-{ "component": true }
+{
+  "component": true,
+  "usingComponents": {
+    "artwork-image": "/components/artwork-image/index"
+  }
+}

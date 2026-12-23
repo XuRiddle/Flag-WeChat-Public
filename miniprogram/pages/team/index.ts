@@ -1,6 +1,7 @@
 import { api, requireUser } from '../../lib/api'
 import { memberLabel } from '../../lib/format'
 import { departmentTree, type Department } from '../../lib/organization'
+import { canReadAppointments } from '../../lib/management-access'
 import type { VisitorOverview } from '../../lib/types'
 import { messageOf, type Input } from '../../lib/ui'
 
@@ -12,7 +13,7 @@ type Organization = {
   positionOptions: { code: string; name: string }[]
   departments?: Department[]
   squadrons: Array<{ id: string; name: string; status: string; activeMemberCount: number }>
-  members: Array<{ id: string; displayName: string; memberType: string; dutyGroup: string | null; primaryDepartmentId?: string | null; squadronName: string | null; positionCodes: string[] }>
+  members: Array<{ id: string; displayName: string; memberType: string; dutyGroup: string | null; primaryDepartmentId?: string | null; squadronName: string | null; positionCodes: string[]; currentPositionCodes?: string[] }>
 }
 
 Page({
@@ -51,8 +52,7 @@ Page({
         this.setData({
           semester: result.semester?.name ?? '未设置学期', squads: [],
           departments,
-          canManageAppointments: Boolean(result.departments && (user.systemAccessLevel === 'DEVELOPER'
-            || user.capabilities.includes('organization.structure.manage'))),
+          canManageAppointments: Boolean(result.departments && canReadAppointments(user)),
           squadrons: result.squadrons.filter(item => item.status === 'ACTIVE').map(item => ({
             id: item.id, name: item.name, memberCount: item.activeMemberCount,
           })),
@@ -60,7 +60,7 @@ Page({
             key: person.id, name: person.displayName, identity: memberLabel(person.memberType),
             organization: [person.squadronName, departmentsById.get(person.primaryDepartmentId ?? '') ?? groups.get(person.dutyGroup ?? '')]
               .filter(Boolean).join(' · '),
-            positions: person.positionCodes.map(code => names.get(code)).filter(Boolean).join('、'),
+            positions: [...new Set(person.currentPositionCodes ?? person.positionCodes)].map(code => names.get(code)).filter(Boolean).join('、'),
           })),
         })
       }

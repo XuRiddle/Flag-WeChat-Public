@@ -1,63 +1,41 @@
 import { api, hasSessionToken, requireUser } from '../../lib/api'
 import { currentSkin } from '../../lib/skin'
-import { canReadMembers, canReadReports } from '../../lib/management-access'
+import { canReadMembers, teamManagementLabel, canOpenDeveloperCenter } from '../../lib/management-access'
 import { chinaDate, dateLabel, trainingCard, userLabel } from '../../lib/format'
-import { attendanceAccess } from '../../lib/schedule'
+import { attendanceAccess, openScheduleDay } from '../../lib/schedule'
 import type { Dashboard, InboxCounts, VisitorOverview } from '../../lib/types'
-import { messageOf } from '../../lib/ui'
+import { messageOf, navigationFrame } from '../../lib/ui'
 import { selectSnowmanSlot } from '../../lib/christmas-decor'
 
 const shortcuts = [
-  {
-    "id": "training",
-    "title": "日程中心",
-    "desc": "查看近期场次",
-    "url": "/pages/training/index",
-    "openType": "switchTab",
-    "icon": "training"
-  },
-  {
-    "id": "leave",
-    "title": "训练请假",
-    "desc": "申请与进度",
-    "url": "/pages/leave/index",
-    "openType": "navigate",
-    "icon": "leave"
-  },
-  {
-    "id": "assets",
-    "title": "物资借还",
-    "desc": "库存与借用",
-    "url": "/pages/assets/index",
-    "openType": "switchTab",
-    "icon": "assets"
-  },
-  {
-    "id": "attendance",
-    "title": "个人考勤",
-    "desc": "本学期记录",
-    "url": "/pages/attendance/index",
-    "openType": "navigate",
-    "icon": "attendance"
-  }
+  { id: 'training', title: '日程中心', url: '/pages/training/index', openType: 'switchTab', icon: 'training' },
+  { id: 'leave', title: '训练请假', url: '/pages/leave/index', openType: 'navigate', icon: 'leave' },
+  { id: 'assets', title: '物资借还', url: '/pages/assets/index', openType: 'switchTab', icon: 'assets' },
+  { id: 'attendance', title: '志愿计分', url: '/pages/scoring/index', openType: 'navigate', icon: 'attendance' },
 ]
 
 Page({
   data: {
+    navigation: null as ReturnType<typeof navigationFrame> | null,
     showHome: hasSessionToken(), loading: true, error: '', ready: false, busy: false, observer: false, pageVisible: false,
     snowman: null as ReturnType<typeof selectSnowmanSlot<'next' | 'shortcuts'>> | null,
     displayName: '', role: '', date: '', semester: '', unread: 0, pending: 0,
     attendance: 0, activeLoans: 0, memberCount: 0, next: null as ReturnType<typeof trainingCard> | null,
-    skin: currentSkin(), shortcuts, canPublish: false, canReadAttendance: false, canReadScores: false, canManageRoster: false,
+    skin: currentSkin(), shortcuts, canPublish: false, canReadAttendance: false,
+    managementLinks: [] as { title: string; url: string }[],
   },
 
-  onLoad() { this.setData({ snowman: selectSnowmanSlot(['next', 'shortcuts']) }) },
+  onLoad() { this.setData({ navigation: navigationFrame(), snowman: selectSnowmanSlot(['next', 'shortcuts']) }) },
+  onResize() { this.setData({ navigation: navigationFrame() }) },
   onShow() {
     const showHome = hasSessionToken()
     this.setData({ showHome, skin: currentSkin(), pageVisible: showHome })
     return this.load()
   },
   onHide() { this.setData({ pageVisible: false }) },
+  openNext() {
+    if (this.data.next) openScheduleDay(this.data.next.sessionDate)
+  },
   async onPullDownRefresh() { try { await this.load() } finally { wx.stopPullDownRefresh() } },
 
   async load() {
@@ -67,9 +45,14 @@ Page({
       const user = await requireUser()
       if (!user) return
       const { read, write } = attendanceAccess(user)
+      const managementLinks = [
+        { title: teamManagementLabel(user), url: '/pages/team-management/index' },
+        { title: canReadMembers(user) ? '队员管理' : '', url: '/pages/member-admin/index' },
+        { title: canOpenDeveloperCenter(user) ? '开发者中心' : '', url: '/pages/developer/index' },
+      ].filter(link => link.title)
       const identity = {
         displayName: user.displayName, role: userLabel(user), date: dateLabel(chinaDate()), ready: true,
-        canReadAttendance: read, canPublish: write, canReadScores: canReadReports(user), canManageRoster: canReadMembers(user),
+        skin: currentSkin(), canReadAttendance: read, canPublish: write, managementLinks,
       }
       if (user.role === 'observer') {
         const data = await api<VisitorOverview>('/visiting')

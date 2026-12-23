@@ -1,0 +1,29 @@
+:host { display: block; }
+.editor { margin-top: 24rpx; }
+.editor-toolbar { min-height: 76rpx; }
+.editor .field .meta { margin-top: 10rpx; }
+.candidate-search { margin: 12rpx 0; }
+.editor-candidates {
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  border: 1rpx solid var(--flag-line);
+  border-radius: 12rpx;
+}
+.editor-candidates-scroll { height: 420rpx; }
+.editor-member {
+  width: 100% !important;
+  max-width: none;
+  min-height: 88rpx;
+  margin: 0;
+  padding: 12rpx 16rpx;
+  border-radius: 0;
+  background: var(--flag-raised);
+  color: var(--flag-ink);
+  color: var(--flag-ink);
+  font-size: 27rpx;
+  line-height: 1.35;
+  text-align: left;
+}
+.editor-member + .editor-member { border-top: 1rpx solid var(--flag-divider); }
+.editor-member.selected { background: var(--flag-accent-tint); color: var(--flag-accent-ink); }

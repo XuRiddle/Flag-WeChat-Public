@@ -7,6 +7,9 @@ export interface User {
   orgUnit: string | null
   capabilities: string[]
   globalCapabilities?: string[]
+  capabilityOverrides?: Array<{ capabilityCode: string; effect: string }>
+  uiColorMode?: 'light' | 'dark' | 'auto' | 'system'
+  uiTheme?: 'crimson-documentary' | 'dawn-formation' | 'minimal'
   systemAccessLevel?: 'TEAM' | 'DEVELOPER'
   mustChangePassword?: boolean
 }
@@ -41,6 +44,9 @@ export interface Training {
   recordedCount?: number
   location?: string | null
   targetSquadronName?: string | null
+  targetMemberCategory?: 'RESERVE' | 'FORMAL' | null
+  automaticCloseAt?: string | null
+  automaticSealAt?: string | null
   targetGroupName?: string | null
   participantCount?: number
   isParticipant?: boolean

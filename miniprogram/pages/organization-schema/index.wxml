@@ -1,6 +1,5 @@
 <skin-shell>
   <view class="page">
-    <view class="page-heading"><text class="title">队伍架构设置</text></view>
     <page-state loading="{{loading}}" error="{{error}}" bind:retry="load" />
     <block wx:if="{{ready}}">
       <view class="card">
@@ -9,11 +8,16 @@
           <button class="btn btn-compact" bindtap="editDepartment" disabled="{{editor || saving}}">新增部门</button>
         </view>
         <view class="department-list">
-          <button class="btn btn-full department-option {{!selected ? 'btn-primary' : ''}}" data-id="" bindtap="chooseDepartment" disabled="{{editor || saving}}">全部部门</button>
+          <button class="department-option tappable {{!selected ? 'department-selected' : ''}}" data-id="" bindtap="chooseDepartment" disabled="{{editor || saving}}"
+            aria-label="{{!selected ? '全部部门，已选' : '全部部门'}}">
+            <text class="grow">全部部门</text><text wx:if="{{!selected}}" aria-hidden="true">✓</text>
+          </button>
           <button wx:for="{{departments}}" wx:key="id"
-            class="btn btn-full department-option department-depth-{{item.depth > 4 ? 4 : item.depth}} {{selected === item.id ? 'btn-primary' : ''}}"
-            data-id="{{item.id}}" bindtap="chooseDepartment" disabled="{{editor || saving}}">
+            class="department-option tappable department-depth-{{item.depth > 4 ? 4 : item.depth}} {{selected === item.id ? 'department-selected' : ''}}"
+            data-id="{{item.id}}" bindtap="chooseDepartment" disabled="{{editor || saving}}"
+            aria-label="{{item.name + (item.enabled ? '' : '，已停用') + (selected === item.id ? '，已选' : '')}}">
             <text class="grow wrap">{{item.name}}{{item.enabled ? '' : '（已停用）'}}</text>
+            <text wx:if="{{selected === item.id}}" aria-hidden="true">✓</text>
           </button>
         </view>
         <view wx:if="{{selected}}" class="buttons section">
@@ -22,9 +26,9 @@
         </view>
       </view>
       <view id="catalog-editor" wx:if="{{editor}}" class="card section">
-        <view class="row between">
+        <view class="row between section-top">
           <text class="heading grow">{{editor.key ? '编辑' : '新增'}}{{editor.kind === 'departments' ? '部门' : '职务'}}</text>
-          <button class="btn btn-compact" disabled="{{saving}}" bindtap="closeEditor">关闭</button>
+          <button class="link-btn btn-compact" disabled="{{saving}}" bindtap="closeEditor">关闭</button>
         </view>
         <view class="field">
           <text class="label">名称</text>
@@ -44,17 +48,17 @@
           <text class="label">排序（数值小的排在前面）</text>
           <input class="control" value="{{editor.sortOrder}}" data-key="sortOrder" maxlength="7" bindinput="editText" disabled="{{saving}}" />
         </view>
-        <view class="row between divided"><text>启用</text><switch checked="{{editor.isActive}}" bindchange="setActive" disabled="{{saving}}" color="#b7192e"/></view>
+        <view class="row between divided"><text>启用</text><switch checked="{{editor.isActive}}" bindchange="setActive" disabled="{{saving}}" color="var(--flag-accent)"/></view>
         <block wx:if="{{editor.kind === 'positions'}}">
-          <view wx:if="{{editor.key && editor.wasActive && !editor.isActive && editor.activeMemberCount}}" class="row between divided">
-            <text class="grow wrap">同时结束 {{editor.activeMemberCount}} 人的现有任职</text>
-            <switch checked="{{editor.endAppointments}}" bindchange="setEndAppointments" disabled="{{saving}}" color="#b7192e"/>
+          <view wx:if="{{editor.key && !editor.isActive && editor.openAppointmentCount}}" class="row between divided">
+            <text class="grow wrap">同时结束 {{editor.openAppointmentCount}} 条现有任职记录</text>
+            <switch checked="{{editor.endAppointments}}" bindchange="setEndAppointments" disabled="{{saving}}" color="var(--flag-accent)"/>
           </view>
           <view class="field">
             <text class="label">功能授权</text>
             <view wx:for="{{grants}}" wx:key="key" class="row between divided">
               <view class="grow"><text class="wrap">{{item.name}}</text><text class="meta">{{item.scope}}</text></view>
-              <button class="btn btn-compact" data-index="{{index}}" bindtap="dropGrant" disabled="{{saving}}">移除</button>
+              <button class="link-btn btn-compact" data-index="{{index}}" bindtap="dropGrant" disabled="{{saving}}">移除</button>
             </view>
             <view class="list grant-controls">
               <picker range="{{capabilityChoices}}" range-key="label" value="{{capabilityIndex}}" bindchange="chooseCapability" disabled="{{saving || !capabilityChoices.length}}">
@@ -63,7 +67,7 @@
               <picker range="{{scopes}}" range-key="label" value="{{scopeIndex}}" bindchange="chooseScope" disabled="{{saving || !scopes.length}}">
                 <view class="control picker-value"><text class="grow wrap">{{scopes[scopeIndex].label || '暂无可用范围'}}</text><text class="chevron">›</text></view>
               </picker>
-              <button class="btn btn-full" disabled="{{saving || !scopes.length}}" bindtap="addGrant">添加授权</button>
+              <button class="btn btn-full" disabled="{{saving || !canSetGrant}}" bindtap="addGrant">{{grantAction}}</button>
             </view>
           </view>
         </block>
@@ -77,8 +81,12 @@
           <button class="btn btn-compact" bindtap="editPosition" disabled="{{editor || saving}}">新增职务</button>
         </view>
         <view wx:for="{{positions}}" wx:key="code" class="row divided">
-          <view class="grow"><text class="strong wrap">{{item.name}}{{item.isActive ? '' : '（已停用）'}}</text><text class="meta wrap">{{item.path}} · {{item.detail}}</text></view>
-          <button class="btn btn-compact" data-code="{{item.code}}" bindtap="editPosition" disabled="{{editor || saving}}">编辑</button>
+          <view class="grow">
+            <text class="strong wrap">{{item.name}}{{item.isActive ? '' : '（已停用）'}}</text>
+            <text class="meta wrap">{{item.path}} · {{item.detail}}</text>
+            <text wx:if="{{item.holders}}" class="meta wrap">{{item.holders}}</text>
+          </view>
+          <button class="link-btn btn-compact" data-code="{{item.code}}" bindtap="editPosition" disabled="{{editor || saving}}">编辑</button>
         </view>
         <text wx:if="{{!positions.length}}" class="meta">暂无职务</text>
       </view>

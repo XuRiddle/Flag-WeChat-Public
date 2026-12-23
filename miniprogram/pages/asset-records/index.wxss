@@ -1,1 +1,2 @@
-.stock-line { font-size: 26rpx; }
+.stock-lines { margin-top: 18rpx; padding-top: 12rpx; border-top: 1rpx solid var(--flag-divider); }
+.stock-line { min-height: 52rpx; padding: 6rpx 0; font-size: 27rpx; font-variant-numeric: tabular-nums; }

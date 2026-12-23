@@ -1,4 +1,7 @@
-<view class="skin-surface" style="{{variables}}">
+<view class="skin-surface {{tabPage ? 'tab-page' : ''}}" style="{{variables}}">
+  <view wx:if="{{navigationTitle && navigation}}" class="skin-navigation" style="height:{{navigation.navHeight}}px; padding-top:{{navigation.navTop}}px">
+    <view class="skin-navigation-title" style="height:{{navigation.navBarHeight}}px">{{navigationTitle}}</view>
+  </view>
   <view wx:if="{{holidayHeader && !hideHolidayHeader}}" class="holiday-trim holiday-header {{holidayLights ? 'holiday-lit' : ''}}" style="height:{{trimScale * 0.88}}rpx" aria-hidden="true">
     <artwork-image artwork="christmas-header" fallback="/assets/christmas/header.png" />
   </view>

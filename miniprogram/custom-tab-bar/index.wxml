@@ -1,0 +1,8 @@
+<view class="tab-bar" style="{{variables}}">
+  <navigator wx:for="{{tabs}}" wx:key="route" class="tab {{route === item.route ? 'selected' : ''}}"
+    url="/{{item.route}}" open-type="switchTab" hover-class="pressed"
+    aria-label="{{item.label + (route === item.route ? '，已选中' : '')}}">
+    <image class="icon" src="/assets/tab-{{item.icon}}{{route === item.route ? '-active' : ''}}.png" mode="aspectFit" aria-hidden="true" />
+    <text>{{item.label}}</text>
+  </navigator>
+</view>

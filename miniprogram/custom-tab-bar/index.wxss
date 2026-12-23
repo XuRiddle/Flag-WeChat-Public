@@ -1,0 +1,15 @@
+.tab-bar {
+  position: fixed; left: 0; bottom: 0; right: 0; z-index: 20;
+  display: flex; align-items: stretch;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--flag-raised); border-top: 1rpx solid var(--flag-line);
+}
+.tab {
+  display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center;
+  min-height: max(104rpx, 52px); gap: 4rpx;
+  color: var(--flag-muted); font-size: max(22rpx, 11px); line-height: 1.3;
+}
+.icon { display: block; width: 46rpx; height: 46rpx; filter: var(--flag-quiet-icon-filter); }
+.selected { color: var(--flag-accent-ink); font-weight: 650; }
+.selected .icon { filter: var(--flag-icon-filter); }
+.pressed { opacity: .72; }

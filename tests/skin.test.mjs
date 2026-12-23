@@ -5,6 +5,89 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { loadLibrary, loadPage } from './page-fixture.mjs'
+
+test('日夜模式响应系统切换，可按设备时间或配置的日出日落切换', async () => {
+  const storage = new Map()
+  const wx = { getStorageSync: key => storage.get(key), setStorageSync: (key, value) => storage.set(key, value) }
+  const skin = await loadLibrary('skin', {}, { wx })
+  skin.selectMode('system')
+  skin.systemThemeChanged('dark')
+  assert.equal(skin.isDark(), true)
+  skin.systemThemeChanged('light')
+  assert.equal(skin.isDark(), false)
+  const point = { latitude: 40, longitude: 0 }
+  for (const [hour, minute, dark] of [[5, 59, true], [6, 0, false], [17, 59, false], [18, 0, true]]) {
+    assert.equal(skin.campusIsDark(new Date(2026, 5, 21, hour, minute).getTime(), null), dark)
+  }
+  assert.equal(skin.campusIsDark(Date.parse('2026-06-21T04:00:00Z'), point), true)
+  assert.equal(skin.campusIsDark(Date.parse('2026-06-21T06:00:00Z'), point), false)
+  assert.equal(skin.campusIsDark(Date.parse('2026-06-21T18:00:00Z'), point), false)
+  assert.equal(skin.campusIsDark(Date.parse('2026-12-21T18:00:00Z'), point), true)
+  assert.equal((await loadLibrary('skin', {}, { wx })).currentMode(), 'system')
+})
+
+test('小程序独立保存日夜和皮肤，账号刷新、重新登录及重启不会套用网页偏好', async () => {
+  const requests = []
+  const storage = new Map([['flag-wechat-access-token', 'fixture'], ['flag-wechat-color-mode', 'auto'],
+    ['flag-wechat-skin', 'dawn-formation']])
+  const wx = {
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: key => storage.delete(key),
+    request: request => requests.push(request),
+    reLaunch: options => options.complete(),
+  }
+  const globals = { wx, getCurrentPages: () => [] }
+  const skin = await loadLibrary('skin', {}, { wx })
+  const api = await loadLibrary('api', { config: { apiBase: () => 'https://team.example.org/mini/api' }, skin }, globals)
+  const page = await loadPage('account', {
+    api, skin, format: await loadLibrary('format'), ui: await loadLibrary('ui', { skin }, globals),
+    'management-access': await loadLibrary('management-access'),
+  }, globals)
+  const webUser = { id: 'one', role: 'member', capabilities: [], uiColorMode: 'light', uiTheme: 'crimson-documentary' }
+  const first = page.onShow()
+  requests[0].success({ statusCode: 200, data: { user: webUser } })
+  await first
+  assert.equal(page.data.error, '')
+  assert.equal(page.data.mode, 'auto')
+  assert.equal(page.data.skin, 'dawn-formation')
+  const refresh = page.load()
+  page.chooseMode({ currentTarget: { dataset: { mode: 'dark' } } })
+  assert.equal(page.data.skin, 'dawn-formation')
+  page.chooseSkin({ detail: { value: 'crimson-documentary' } })
+  assert.equal(page.data.mode, 'dark')
+  assert.equal(page.data.skin, 'crimson-documentary')
+  assert.equal(requests.length, 2)
+  const changedWebUser = { ...webUser, uiTheme: 'dawn-formation' }
+  requests[1].success({ statusCode: 200, data: { user: changedWebUser } })
+  await refresh
+  api.logout()
+  const login = api.login('demo', 'test-password')
+  requests[2].success({ statusCode: 200, data: { accessToken: 'new-fixture' } })
+  await login
+  const reloaded = page.onShow()
+  requests[3].success({ statusCode: 200, data: { user: changedWebUser } })
+  await reloaded
+  assert.deepEqual(requests.map(r => [r.method, r.url.split('/api/')[1]]), [
+    ['GET', 'auth/me'], ['GET', 'auth/me'], ['POST', 'auth/login'], ['GET', 'auth/me'],
+  ])
+  assert.equal(page.data.mode, 'dark')
+  assert.equal(page.data.skin, 'crimson-documentary')
+  const restarted = await loadLibrary('skin', {}, { wx })
+  assert.equal(restarted.currentMode(), 'dark')
+  assert.equal(restarted.currentSkin(), 'crimson-documentary')
+})
+
+test('本地存储不可用时仍能切换外观，无效选择不会替换当前模式', async () => {
+  const wx = { getStorageSync() { throw Error('unavailable') }, setStorageSync() { throw Error('unavailable') } }
+  const skin = await loadLibrary('skin', {}, { wx })
+  assert.equal(skin.selectMode('dark'), true)
+  assert.equal(skin.selectSkin('dawn-formation'), true)
+  assert.equal(skin.selectMode('unsupported'), false)
+  assert.equal(skin.currentMode(), 'dark')
+  assert.equal(skin.currentSkin(), 'dawn-formation')
+})
 
 test('皮肤选择会更新页面观察者，重新启动后恢复已保存的皮肤', async () => {
   const file = new URL('../miniprogram/lib/skin.ts', import.meta.url)

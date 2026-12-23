@@ -1,3 +1,7 @@
 {
-  "navigationBarTitleText": "邮件图片限额"
+  "navigationBarTitleText": "邮件图片限额",
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
 }

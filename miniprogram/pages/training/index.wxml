@@ -1,12 +1,19 @@
-<skin-shell>
-<view class="page">
-  <view class="page-heading">
-    <text class="title">日程中心</text>
-    <text class="meta">训练与任务 · 北京时间{{semester ? ' · ' + semester.name : ''}}</text>
+<template name="agenda-event">
+  <view class="grow">
+    <text class="strong wrap event-title">{{event.name}}</text>
+    <text class="meta wrap">{{event.timeLabel}}{{event.location ? ' · ' + event.location : ''}}</text>
+    <view class="event-summary">
+      <text class="pill kind-pill {{event.kind === 'TASK' ? 'task-pill' : ''}}">{{event.kindLabel}}</text>
+      <text wx:if="{{managed}}" class="pill {{event.tone}}">{{event.statusLabel}}</text>
+      <text wx:if="{{!observer}}" class="small muted wrap">{{event.audience}}{{event.isParticipant ? ' · 我参加' : ''}}</text>
+    </view>
   </view>
-  <view wx:if="{{ready && !observer}}" class="row agenda-actions">
-    <navigator class="btn grow" url="/pages/attendance/index">个人考勤</navigator>
-    <navigator class="btn grow" url="/pages/leave/index">训练请假</navigator>
+  <text wx:if="{{!observer}}" class="chevron">›</text>
+</template>
+<skin-shell tab-page="{{true}}">
+<view class="page">
+  <view wx:if="{{semester}}" class="row between page-context">
+    <text class="grow wrap">{{semester.name}}</text><text class="shrink-none">北京时间</text>
   </view>
 
   <view wx:if="{{ready}}" class="card week-card snowman-perch">
@@ -26,48 +33,39 @@
         <view class="day-dot {{item.count ? 'has-event' : ''}}" />
       </view>
     </view>
+    <view wx:if="{{canPublish}}" class="row calendar-actions">
+      <navigator class="btn btn-primary grow" url="/pages/publish/index?kind=TRAINING&date={{selectedDay}}">新建训练</navigator>
+      <navigator class="btn grow" url="/pages/publish/index?kind=TASK&date={{selectedDay}}">新建任务</navigator>
+    </view>
   </view>
 
-  <view wx:if="{{ready && canPublish}}" class="row agenda-actions publish-actions">
-    <navigator class="btn btn-primary grow" url="/pages/publish/index?kind=TRAINING&date={{selectedDay}}">新建训练</navigator>
-    <navigator class="btn grow" url="/pages/publish/index?kind=TASK&date={{selectedDay}}">新建任务</navigator>
+  <view wx:if="{{ready && !observer}}" class="row quick-actions">
+    <navigator class="btn grow" url="/pages/scoring/index?tab=attendance">我的考勤</navigator>
+    <navigator class="btn grow" url="/pages/leave/index">训练请假</navigator>
+    <navigator wx:if="{{canReadAttendance}}" class="btn grow" url="/pages/attendance-manage/index">场次考勤</navigator>
   </view>
-  <navigator wx:if="{{ready && canReadAttendance}}" class="card row between agenda-actions tappable attendance-entry"
-    url="/pages/attendance-manage/index">
-    <text class="strong grow">训练与任务考勤</text><text class="chevron">›</text>
-  </navigator>
 
-  <view wx:if="{{ready}}" class="segments snowman-perch">
+  <view wx:if="{{ready}}" class="segments agenda-types snowman-perch">
     <module-snowman wx:if="{{snowman.slot === 'filter'}}" variant="{{snowman.variant}}" />
     <button class="segment {{kind === 'ALL' ? 'active' : ''}}" data-kind="ALL" bindtap="changeKind">全部</button>
     <button class="segment {{kind === 'TRAINING' ? 'active' : ''}}" data-kind="TRAINING" bindtap="changeKind">训练</button>
     <button class="segment {{kind === 'TASK' ? 'active' : ''}}" data-kind="TASK" bindtap="changeKind">任务</button>
   </view>
   <label wx:if="{{ready && canFilterMine}}" class="row between mine">
-    <text class="small muted">只看我参加的</text><switch color="#b7192e" checked="{{mine}}" bindchange="toggleMine" />
+    <text class="small">只看我参加的</text><switch color="var(--flag-accent)" checked="{{mine}}" bindchange="toggleMine" />
   </label>
   <page-state loading="{{loading}}" error="{{error}}" empty="{{ready && !agenda.length ? (selectedDay ? '这一天暂无安排' : '这周暂无安排') : ''}}" bind:retry="load" />
   <view wx:if="{{ready && !loading && !error}}" class="list">
     <view wx:for="{{agenda}}" wx:for-item="day" wx:key="date" class="agenda-day">
       <text class="day-title">{{day.label}}</text>
-      <view class="list">
+      <view class="menu-list">
         <block wx:for="{{day.sessions}}" wx:key="id">
-          <navigator wx:if="{{!observer}}" class="card agenda-event {{item.kind === 'TASK' ? 'is-task' : ''}} tappable"
+          <navigator wx:if="{{!observer}}" class="menu-row agenda-event tappable"
             url="/pages/session/index?id={{item.id}}&view={{managed ? 'managed' : 'schedule'}}">
-            <view class="row between row-start">
-              <text class="strong grow wrap">{{item.name}}</text>
-              <text class="pill kind-pill">{{item.kindLabel}}</text>
-            </view>
-            <text class="meta wrap">{{item.timeLabel}}{{item.location ? ' · ' + item.location : ''}}</text>
-            <view class="row between event-bottom">
-              <text class="muted small grow wrap">{{item.audience}}{{item.isParticipant ? ' · 我参加' : ''}}</text>
-              <text wx:if="{{managed}}" class="pill {{item.tone}}">{{item.statusLabel}}</text>
-              <text wx:else class="chevron">›</text>
-            </view>
+            <template is="agenda-event" data="{{event: item, managed: managed, observer: observer}}" />
           </navigator>
-          <view wx:else class="card agenda-event {{item.kind === 'TASK' ? 'is-task' : ''}}">
-            <view class="row between row-start"><text class="strong grow wrap">{{item.name}}</text><text class="pill kind-pill">{{item.kindLabel}}</text></view>
-            <text class="meta wrap">{{item.timeLabel}}{{item.location ? ' · ' + item.location : ''}}</text>
+          <view wx:else class="menu-row agenda-event">
+            <template is="agenda-event" data="{{event: item, managed: false, observer: true}}" />
           </view>
         </block>
       </view>

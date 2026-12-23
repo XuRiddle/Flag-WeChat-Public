@@ -23,11 +23,15 @@ let networkRevision = 0
 let lastManifestRequest = -Infinity
 const listeners = new Set<() => void>()
 
+export function siteOrigin() {
+  const api = apiBase()
+  return api.startsWith('https://') ? api.replace(/\/mini\/api$/, '') : localArtworkSite
+}
+
 function origin() {
   if (!remoteArtworkEnabled) return ''
   try {
-    const api = apiBase()
-    return api.startsWith('https://') ? api.replace(/\/mini\/api$/, '') : localArtworkSite
+    return siteOrigin()
   } catch {
     return ''
   }

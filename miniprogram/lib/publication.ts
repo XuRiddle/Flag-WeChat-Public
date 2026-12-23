@@ -3,13 +3,28 @@ import { shiftDays, weekdayFor, weekdays } from './schedule'
 import type { TaskSize } from './types'
 
 export type TrainingPeriod = 'WEEKDAY' | 'WEEKEND' | 'SPECIAL'
+export const trainingMemberCategories = ['RESERVE', 'FORMAL'] as const
+export type TrainingMemberCategory = typeof trainingMemberCategories[number]
+export const trainingMemberCategoryLabels: Record<TrainingMemberCategory, string> = { RESERVE: '预备役', FORMAL: '正式役' }
 export interface Semester { id: string; name: string; startsOn: string; endsOn: string }
-export interface TrainingDefaults {
-  smallTime: string; largeTime: string; location: string; weekdays: number[]; enabledPeriods: TrainingPeriod[]
+export interface TrainingScheduleDefaults {
+  smallTime: string; largeTime: string; location: string; weekdays: number[]
+  smallDurationMinutes?: number; largeDurationMinutes?: number; largeWeekdays?: number[]
+}
+export interface TrainingDefaults extends TrainingScheduleDefaults {
+  enabledPeriods: TrainingPeriod[]
+  byMemberCategory?: Partial<Record<TrainingMemberCategory, TrainingScheduleDefaults>>
 }
 interface NamedScope { id: string; name: string }
 export interface SchedulingContext {
   semester: Semester | null; defaults: TrainingDefaults | null; squadrons: NamedScope[]; groups: NamedScope[]
+  taskExceptions?: Partial<Record<TaskSize, number>>
+}
+
+// The original public API rejects extra fields in training defaults.
+export function hasDetailedSchedule(defaults: TrainingDefaults) {
+  return defaults.smallDurationMinutes !== undefined || defaults.largeDurationMinutes !== undefined
+    || defaults.largeWeekdays !== undefined || defaults.byMemberCategory !== undefined
 }
 export interface Candidate {
   id: string; displayName: string; username: string; memberType: string; orgUnit: string | null; squadronName: string | null
@@ -40,12 +55,24 @@ export function timeRangeIsValid(time: string, endTime: string, optionalEnd = fa
   return timeIsValid(time) && ((optionalEnd && !endTime) || (timeIsValid(endTime) && endTime > time))
 }
 
-export function suggestedEndTime(time: string) {
-  if (!timeIsValid(time) || time >= '23:00') return ''
-  return String(Number(time.slice(0, 2)) + 1).padStart(2, '0') + time.slice(2)
+export function suggestedEndTime(time: string, period: TrainingPeriod | '' = '', schedule?: TrainingScheduleDefaults) {
+  const duration = period === 'WEEKEND' ? schedule?.largeDurationMinutes ?? 180
+    : period === 'WEEKDAY' ? schedule?.smallDurationMinutes ?? 60 : 60
+  if (!timeIsValid(time) || !Number.isInteger(duration) || duration < 1) return ''
+  const [hour, minute] = time.split(':').map(Number)
+  const end = hour * 60 + minute + duration
+  return end < 1440 ? String(Math.floor(end / 60)).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0') : ''
 }
 
-export function beginningTime(period: TrainingPeriod | '', defaults: TrainingDefaults) {
+export function defaultTrainingPeriod(schedule: TrainingScheduleDefaults, weekday: number) {
+  return (schedule.largeWeekdays ?? [6, 0]).includes(weekday) ? 'WEEKEND' : 'WEEKDAY'
+}
+
+export function trainingScheduleFor(defaults: TrainingDefaults, category: TrainingMemberCategory | null) {
+  return (category && defaults.byMemberCategory?.[category]) || defaults
+}
+
+export function beginningTime(period: TrainingPeriod | '', defaults: TrainingScheduleDefaults) {
   return period === 'WEEKDAY' ? defaults.smallTime : period === 'WEEKEND' ? defaults.largeTime : ''
 }
 
@@ -75,15 +102,15 @@ export function periodChoices(defaults: TrainingDefaults, specialOnly: boolean):
   return [{ value: '', label: '选择训练类型' }, ...enabled.map(value => ({ value, label: periodLabels[value] }))]
 }
 
-export function initialPlans(defaults: TrainingDefaults, choices: Choice[]): WeekdayPlan[] {
+export function initialPlans(defaults: TrainingScheduleDefaults, choices: Choice[], specialOnly = false): WeekdayPlan[] {
   return weekdays.map(({ value, label }) => {
-    const preferred = value === 0 || value === 6 ? 'WEEKEND' : 'WEEKDAY'
+    const preferred = specialOnly ? 'SPECIAL' : defaultTrainingPeriod(defaults, value)
     const period = choices.some(item => item.value === preferred) ? preferred : ''
     const scheduledTime = beginningTime(period, defaults)
     return {
       weekday: value, label, selected: defaults.weekdays.includes(value), period,
       periodIndex: Math.max(0, choices.findIndex(item => item.value === period)),
-      scheduledTime, endTime: suggestedEndTime(scheduledTime),
+      scheduledTime, endTime: suggestedEndTime(scheduledTime, period, defaults),
     }
   })
 }

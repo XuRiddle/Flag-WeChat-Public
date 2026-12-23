@@ -1,122 +1,118 @@
-<skin-shell wx:if="{{showHome}}">
-<view class="page home">
-  <page-state wx:if="{{!ready || error}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
-  <block wx:elif="{{ready}}">
-    <view class="row between team-header">
-      <view class="row grow">
+<skin-shell wx:if="{{showHome}}" tab-page="{{true}}" navigation="{{navigation}}" navigation-title="旗迹 · 主页">
+  <view class="page home">
+    <page-state wx:if="{{!ready || error}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
+    <block wx:elif="{{ready}}">
+      <view class="row team-header">
         <image class="team-emblem" src="/assets/flag-mark-red.png" mode="aspectFit" aria-hidden="true" />
         <view class="grow">
           <text class="team-name">国旗护卫队</text>
-          <text class="meta current-semester wrap">{{semester}}</text>
+          <text class="meta current-semester">{{semester}}</text>
         </view>
+        <navigator wx:if="{{!observer}}" class="inbox-link" url="/pages/inbox/index"
+          aria-label="{{unread ? '消息，' + unread + ' 条未读' : '消息'}}">
+          <view class="envelope" aria-hidden="true" />
+          <text>消息</text>
+          <text wx:if="{{unread}}" class="unread">{{unread > 99 ? '99+' : unread}}</text>
+        </navigator>
       </view>
-      <navigator wx:if="{{!observer}}" class="inbox-link tappable" url="/pages/inbox/index" aria-label="{{unread ? '消息，' + unread + ' 条未读' : '消息'}}">
-        <text>消息</text><text wx:if="{{unread}}" class="unread">{{unread > 99 ? '99+' : unread}}</text>
-      </navigator>
-    </view>
 
-    <view class="hero">
-      <view class="hero-artwork">
-        <view wx:if="{{skin === 'dawn-formation'}}" class="hero-art formation-art" aria-hidden="true">
-          <artwork-image artwork="formation-hero" fallback="/assets/formation-hero.jpg" mode="scaleToFill" />
-        </view>
-        <view wx:else class="hero-art" aria-hidden="true">
-          <artwork-image artwork="crimson-hero" fallback="/assets/crimson-hero.jpg" mode="scaleToFill" />
-        </view>
-        <view wx:if="{{skin === 'dawn-formation' && pageVisible}}" class="formation-mist" aria-hidden="true" />
-      </view>
-      <view class="hero-fade" />
-      <view class="hero-copy">
-        <text class="hero-date">{{date}} · {{role}}</text>
-        <text class="hero-title wrap">{{displayName}}</text>
-        <text class="hero-context">{{observer ? '欢迎参观' : '今日队务'}}</text>
-      </view>
-    </view>
-
-    <view class="section snowman-perch">
-      <module-snowman wx:if="{{snowman && (snowman.slot === 'next' || observer)}}" variant="{{snowman.variant}}" />
-      <view class="row between section-top">
-        <text class="heading">下一场安排</text>
-        <navigator class="link-btn" url="/pages/training/index" open-type="switchTab">全部排期 ›</navigator>
-      </view>
-      <navigator wx:if="{{next}}" class="card row next-card tappable" url="/pages/training/index" open-type="switchTab">
-        <view class="next-clock">
-          <text class="strong">{{next.timeLabel}}</text>
-        </view>
-        <view class="grow">
-          <text class="strong wrap">{{next.name}}</text>
-          <text class="meta wrap">{{next.dayLabel}}{{next.location ? ' · ' + next.location : ''}}</text>
-        </view>
-        <text class="chevron">›</text>
-      </navigator>
-      <view wx:else class="card empty">暂无近期安排</view>
-    </view>
-
-    <block wx:if="{{!observer}}">
-      <view class="section snowman-perch">
-        <module-snowman wx:if="{{snowman.slot === 'shortcuts'}}" variant="{{snowman.variant}}" />
-        <view class="row between section-top"><text class="heading">常用入口</text></view>
-        <view class="shortcut-grid">
-          <navigator wx:for="{{shortcuts}}" wx:key="id" class="card row shortcut tappable" url="{{item.url}}" open-type="{{item.openType}}">
-            <view class="shortcut-icon"><image src="/assets/tab-{{item.icon}}-active.png" mode="aspectFit" /></view>
-            <view class="grow">
-              <text class="strong">{{item.title}}</text>
-              <text class="meta">{{item.desc}}</text>
+      <view class="card overview">
+        <view class="hero">
+          <view class="hero-artwork" aria-hidden="true">
+            <view wx:if="{{skin === 'dawn-formation'}}" class="hero-art formation-art">
+              <artwork-image artwork="formation-hero" fallback="/assets/formation-hero.jpg" mode="scaleToFill" />
             </view>
+            <view wx:else class="hero-art">
+              <artwork-image artwork="crimson-hero" fallback="/assets/crimson-hero.jpg" mode="scaleToFill" />
+            </view>
+            <view wx:if="{{skin === 'dawn-formation' && pageVisible}}" class="formation-mist" />
+          </view>
+          <view class="hero-fade" />
+          <view class="hero-copy">
+            <text class="hero-date">{{date}}</text>
+            <text class="hero-title wrap">{{displayName}}</text>
+            <text class="hero-role">{{role}}</text>
+          </view>
+        </view>
+        <view wx:if="{{!observer}}" class="stats">
+          <navigator class="stat" url="/pages/scoring/index?tab=attendance">
+            <text class="stat-value">{{attendance}}</text><text>本学期出勤</text>
+          </navigator>
+          <navigator class="stat" url="/pages/asset-records/index?tab=loans">
+            <text class="stat-value">{{activeLoans}}</text><text>未还借单</text>
+          </navigator>
+          <navigator class="stat" url="/pages/inbox/index?filter=action">
+            <text class="stat-value {{pending ? 'stat-pending' : ''}}">{{pending}}</text><text>请假与借用待审</text>
           </navigator>
         </view>
       </view>
 
-      <view wx:if="{{canReadAttendance}}" class="section">
-        <view class="row between section-top"><text class="heading">训练管理</text></view>
-        <view class="shortcut-grid">
-          <navigator wx:if="{{canPublish}}" class="card row shortcut tappable" url="/pages/publish/index?kind=TRAINING">
-            <view class="shortcut-icon"><image src="/assets/tab-training-active.png" mode="aspectFit" /></view>
-            <view class="grow"><text class="strong">新建训练</text><text class="meta">单日或批量</text></view>
-          </navigator>
-          <navigator wx:if="{{canPublish}}" class="card row shortcut tappable" url="/pages/publish/index?kind=TASK">
-            <view class="shortcut-icon"><image src="/assets/tab-training-active.png" mode="aspectFit" /></view>
-            <view class="grow"><text class="strong">新建任务</text><text class="meta">安排人员</text></view>
-          </navigator>
-          <navigator class="card row shortcut tappable" url="/pages/attendance-manage/index?kind=TRAINING">
-            <view class="shortcut-icon"><image src="/assets/tab-attendance-active.png" mode="aspectFit" /></view>
-            <view class="grow"><text class="strong">训练考勤</text><text class="meta">按训练场次</text></view>
-          </navigator>
-          <navigator class="card row shortcut tappable" url="/pages/attendance-manage/index?kind=TASK">
-            <view class="shortcut-icon"><image src="/assets/tab-attendance-active.png" mode="aspectFit" /></view>
-            <view class="grow"><text class="strong">任务考勤</text><text class="meta">按任务场次</text></view>
-          </navigator>
-        </view>
-      </view>
-
-      <view wx:if="{{canReadScores || canManageRoster}}" class="section">
-        <view class="row between section-top"><text class="heading">队务管理</text></view>
-        <view class="shortcut-grid">
-          <navigator wx:if="{{canReadScores}}" class="card row shortcut tappable" url="/pages/scoring/index">
-            <view class="shortcut-icon"><image src="/assets/tab-attendance-active.png" mode="aspectFit" /></view>
-            <view class="grow"><text class="strong">志愿计分</text><text class="meta">流水与统计</text></view>
-          </navigator>
-          <navigator wx:if="{{canManageRoster}}" class="card row shortcut tappable" url="/pages/member-admin/index">
-            <view class="shortcut-icon"><image src="/assets/tab-account-active.png" mode="aspectFit" /></view>
-            <view class="grow"><text class="strong">队员管理</text><text class="meta">资料与退队</text></view>
-          </navigator>
-        </view>
+      <view wx:if="{{!observer}}" class="card shortcut-grid snowman-perch">
+        <module-snowman wx:if="{{snowman.slot === 'shortcuts'}}" variant="{{snowman.variant}}" />
+        <navigator wx:for="{{shortcuts}}" wx:key="id" class="shortcut" url="{{item.url}}" open-type="{{item.openType}}">
+          <view class="shortcut-icon">
+            <image src="/assets/tab-{{item.icon}}-active.png" mode="aspectFit" aria-hidden="true" />
+          </view>
+          <text>{{item.title}}</text>
+        </navigator>
       </view>
 
       <view class="section">
-        <view class="row between section-top"><text class="heading">本学期</text></view>
-        <view class="card stats">
-          <navigator class="stat" url="/pages/attendance/index"><text class="stat-value">{{attendance}}</text><text class="muted small">出勤记录</text></navigator>
-          <navigator class="stat" url="/pages/asset-records/index?tab=loans"><text class="stat-value">{{activeLoans}}</text><text class="muted small">未还借用</text></navigator>
-          <navigator class="stat" url="/pages/inbox/index?filter=action"><text class="stat-value">{{pending}}</text><text class="muted small">请假与借用待审</text></navigator>
+        <view wx:if="{{next}}" class="row between section-top">
+          <text class="heading">下一场安排</text>
+          <navigator class="link-btn schedule-link" url="/pages/training/index" open-type="switchTab">
+            全部排期<text class="chevron">›</text>
+          </navigator>
+        </view>
+        <view class="snowman-perch">
+          <module-snowman wx:if="{{snowman && (snowman.slot === 'next' || observer)}}" variant="{{snowman.variant}}" />
+          <view wx:if="{{next}}" class="card row next-card tappable" bindtap="openNext" aria-role="button" aria-label="{{next.dayLabel + ' ' + next.timeLabel + ' ' + next.name}}">
+            <view class="next-clock"><text>{{next.timeLabel}}</text></view>
+            <view class="grow">
+              <text class="strong wrap">{{next.name}}</text>
+              <text class="meta">{{next.dayLabel}}{{next.location ? ' · ' + next.location : ''}}</text>
+            </view>
+            <text class="chevron">›</text>
+          </view>
+          <navigator wx:else class="card row between tappable" url="/pages/training/index" open-type="switchTab">
+            <text class="muted small">暂无近期安排</text>
+            <view class="row accent small">全部排期<text class="chevron">›</text></view>
+          </navigator>
         </view>
       </view>
-    </block>
 
-    <navigator wx:else class="card row between section tappable" url="/pages/team/index">
-      <view><text class="strong">队伍概况</text><text class="meta">名录 · 中队与分队 · {{memberCount}} 人</text></view>
-      <text class="chevron">›</text>
-    </navigator>
-  </block>
-</view>
+      <block wx:if="{{!observer}}">
+        <view wx:if="{{canReadAttendance}}" class="section">
+          <text class="heading section-top">训练管理</text>
+          <view class="card training-links">
+            <navigator wx:if="{{canPublish}}" class="training-link" url="/pages/publish/index?kind=TRAINING">
+              <text class="new-action" aria-hidden="true">＋</text>新建训练
+            </navigator>
+            <navigator wx:if="{{canPublish}}" class="training-link" url="/pages/publish/index?kind=TASK">
+              <text class="new-action" aria-hidden="true">＋</text>新建任务
+            </navigator>
+            <navigator class="training-link" url="/pages/attendance-manage/index?kind=TRAINING">
+              训练考勤<text class="chevron">›</text>
+            </navigator>
+            <navigator class="training-link" url="/pages/attendance-manage/index?kind=TASK">
+              任务考勤<text class="chevron">›</text>
+            </navigator>
+          </view>
+        </view>
+        <view wx:if="{{managementLinks.length}}" class="section">
+          <text wx:if="{{managementLinks.length > 1}}" class="heading section-top">队务管理</text>
+          <view class="menu-list">
+            <navigator wx:for="{{managementLinks}}" wx:key="url" class="menu-row" url="{{item.url}}">
+              {{item.title}}<text class="chevron">›</text>
+            </navigator>
+          </view>
+        </view>
+      </block>
+      <view wx:else class="menu-list section">
+        <navigator class="menu-row" url="/pages/team/index">
+          <text class="grow">队伍概况</text><text class="muted small">{{memberCount}} 人</text><text class="chevron">›</text>
+        </navigator>
+      </view>
+    </block>
+  </view>
 </skin-shell>

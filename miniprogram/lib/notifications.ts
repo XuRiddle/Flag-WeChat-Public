@@ -2,6 +2,7 @@ import { dateTimeLabel } from './format'
 import type { MailImageLimits } from './mail-images'
 
 export type MailKind = 'NOTICE' | 'SESSION' | 'REMINDER'
+export type MailSendMode = 'IMMEDIATE' | 'SCHEDULED'
 export type SourceType = 'LEAVE' | 'UNIFORM_REQUEST' | 'RETURN_REQUEST' | 'LOAN' | 'SESSION'
 export type MailCopy = { title: string; body: string }
 export type MailTemplate = MailCopy & { id: string; name: string }
@@ -18,6 +19,7 @@ export interface MailSource {
 }
 export interface MailPreview {
   previewHash: string; title: string; body: string; coolingUntil: string | null
+  scheduledAt?: string | null
   emailCount: number; recipients: Recipient[]
   images?: { position: number; filename: string; contentType: string; size: number }[]
   emailPreview?: { subject: string; text: string; fromAddress: string; personalizedLinks: boolean; recipientName: string }
@@ -25,14 +27,51 @@ export interface MailPreview {
 }
 export type MailDraft = {
   title?: string; body?: string; recipientIds?: string[]; sourceType?: SourceType; sourceId?: string
-  customTitle?: string; supplement?: string; dueAt?: string
+  customTitle?: string; supplement?: string; dueAt?: string; scheduledAt?: string
 }
-export interface SentMail {
+type MailSchedule = { scheduledAt?: string | null; cancelledAt?: string | null }
+export type MailSubmission = MailSchedule & { message: string }
+export interface SentMail extends MailSchedule {
   id: string; title: string; createdAt: string; total: number; submitted: number; queued: number; failed: number; uncertain: number
 }
-export interface SentMailDetail {
-  id: string; title: string; body: string
+type SentRecipient = {
+  id: string; displayName: string; email: string | null; emailStatus: string; emailReason: string | null; attempts: number
+}
+export interface SentMailDetail extends MailSchedule {
+  id: string; title: string; body: string; canCancel?: boolean
   images?: { position: number; filename: string }[]
+  recipients?: SentRecipient[]
+}
+
+const mailStatusLabels: Record<string, [string, string]> = {
+  NOT_REQUESTED: ['历史记录：未申请邮件', ''], QUEUED: ['排队中', 'warn'], SENDING: ['发送中', 'warn'],
+  SUBMITTED: ['已提交邮件服务器', 'ok'], FAILED: ['发送失败', 'bad'], UNKNOWN: ['结果不确定', 'warn'], SKIPPED: ['已跳过', ''],
+}
+const mailReasonLabels: Record<string, string> = {
+  SCHEDULE_CANCELLED: '定时预约已取消', REMINDER_COOLDOWN: '同一事项近期已投递', NO_EMAIL: '未填写有效邮箱',
+  EMAIL_CHANGED: '邮箱已变更', ACKNOWLEDGED: '队员已知悉', SEMESTER_INACTIVE: '原学期已停用',
+  SENDER_INACTIVE: '发送人已停用或离队', RECIPIENT_INACTIVE: '收件人已停用或离队',
+  SOURCE_RESOLVED: '事项已处理或权限已变化', ROUTING_CHANGED: '负责人已变化', SCOPE_CHANGED: '管理范围已变化',
+  PARTICIPATION_EXEMPT: '已请假或无需参加', SESSION_CHANGED: '场次安排已变更',
+  SMTP_AUTH: '发件邮箱认证失败', SMTP_REJECTED: '邮件服务器拒绝接收', SMTP_TEMPORARY: '邮件服务器暂时拒绝',
+  SMTP_CONNECTION: '邮件服务连接失败', SMTP_UNCERTAIN: '连接中断，邮件可能已经发出',
+}
+
+function scheduleLabels(item: MailSchedule) {
+  return { scheduledLabel: dateTimeLabel(item.scheduledAt), cancelledLabel: dateTimeLabel(item.cancelledAt) }
+}
+
+export function sentMailRow(row: SentMail) {
+  return { ...row, ...scheduleLabels(row), time: dateTimeLabel(row.createdAt) }
+}
+
+export function sentMailDetail(detail: SentMailDetail) {
+  const recipients = (detail.recipients ?? []).map(row => {
+    const [status, tone] = mailStatusLabels[row.emailStatus] ?? ['未知状态', '']
+    return { ...row, status, tone, reason: mailReasonLabels[row.emailReason ?? ''] ?? '' }
+  })
+  const canRetry = !detail.cancelledAt && recipients.some(row => row.emailStatus === 'FAILED' && Number.isInteger(row.attempts) && row.attempts < 6)
+  return { ...detail, ...scheduleLabels(detail), canCancel: detail.canCancel === true && !detail.cancelledAt, canRetry, recipients }
 }
 
 // Page instances share this module. Keep an unknown submission recoverable during this
@@ -107,12 +146,34 @@ export const builtIn: Record<MailKind, MailTemplate[]> = {
   ],
 }
 
-export function mailDraft(kind: MailKind, copy: MailCopy, ids: string[], source: MailSource | undefined, dueDate: string, dueTime: string, hasImages = false): MailDraft {
+const shanghaiOffset = 8 * 60 * 60 * 1000
+
+function shanghaiMailInstant(date: string, time: string) {
+  const local = date + 'T' + time
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null
+  const instant = new Date(local + ':00+08:00')
+  if (!Number.isFinite(instant.getTime()) || new Date(instant.getTime() + shanghaiOffset).toISOString().slice(0, 16) !== local) return null
+  return instant.toISOString()
+}
+
+export function initialMailSchedule() {
+  const local = new Date(Date.now() + shanghaiOffset + 60 * 60 * 1000).toISOString()
+  return { scheduleDate: local.slice(0, 10), scheduleTime: local.slice(11, 16) }
+}
+
+export function mailDraft(kind: MailKind, copy: MailCopy, ids: string[], source: MailSource | undefined,
+  dueDate: string, dueTime: string, hasImages = false, schedule?: { date: string; time: string }): MailDraft {
   const draft: MailDraft = {}
   if (kind !== 'SESSION' && dueDate) {
-    const time = new Date(dueDate + 'T' + dueTime + ':00+08:00')
-    if (!Number.isFinite(time.getTime()) || time.getTime() <= Date.now()) throw new Error('截止时间必须晚于当前时间')
-    draft.dueAt = time.toISOString()
+    const dueAt = shanghaiMailInstant(dueDate, dueTime)
+    if (!dueAt || Date.parse(dueAt) <= Date.now()) throw new Error('截止时间必须晚于当前时间')
+    draft.dueAt = dueAt
+  }
+  if (schedule) {
+    const scheduledAt = shanghaiMailInstant(schedule.date, schedule.time)
+    if (!scheduledAt || Date.parse(scheduledAt) <= Date.now()) throw new Error('请选择晚于当前时间的计划发送时间（北京时间）')
+    if (draft.dueAt && scheduledAt >= draft.dueAt) throw new Error('计划发送时间必须早于邮件截止时间')
+    draft.scheduledAt = scheduledAt
   }
   const title = copy.title.trim()
   const body = copy.body.trim()

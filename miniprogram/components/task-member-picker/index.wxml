@@ -1,0 +1,40 @@
+<view>
+  <input class="control" value="{{search}}" bindinput="searchMembers" placeholder="搜索姓名、学号、账号或组别"
+    aria-label="搜索队员" confirm-type="search" maxlength="80" disabled="{{disabled}}" />
+  <view class="row scopes">
+    <picker class="grow" range="{{squadrons}}" value="{{squadron}}" data-field="squadron" bindchange="changeFilter" disabled="{{disabled}}">
+      <view class="control picker-value"><text class="grow wrap">{{squadrons[squadron]}}</text><text class="chevron">›</text></view>
+    </picker>
+    <picker class="grow" range="{{units}}" value="{{unit}}" data-field="unit" bindchange="changeFilter" disabled="{{disabled}}">
+      <view class="control picker-value"><text class="grow wrap">{{units[unit]}}</text><text class="chevron">›</text></view>
+    </picker>
+  </view>
+  <view class="row between selection-tools">
+    <button class="link-btn {{selectedOnly ? 'chosen' : 'quiet'}}" bindtap="toggleSelected" disabled="{{disabled}}"
+      aria-pressed="{{selectedOnly}}">{{selectedOnly ? '✓ ' : ''}}只看已选</button>
+    <button class="link-btn" bindtap="chooseVisible" data-action="add" disabled="{{disabled || !canAdd}}">全选筛选结果</button>
+    <button class="link-btn" bindtap="chooseVisible" data-action="remove" disabled="{{disabled || !canRemove}}">移除筛选结果</button>
+  </view>
+  <view wx:if="{{members.length}}" class="row between count-line">
+    <text class="small muted">显示 {{rows.length}} / {{members.length}} 人</text>
+    <text class="small strong accent">已选 {{selectedIds.length}} 人</text>
+  </view>
+  <scroll-view wx:if="{{rows.length}}" class="members {{rows.length > 3 ? 'scroll' : ''}}" scroll-y="{{rows.length > 3}}">
+    <button wx:for="{{rows}}" wx:key="id" class="member row {{item.selected ? 'selected' : ''}}" bindtap="toggle"
+      data-id="{{item.id}}" disabled="{{disabled || item.selectionDisabled}}" aria-pressed="{{item.selected}}"
+      aria-label="{{item.displayName}}，{{item.username}}，{{item.group}}，{{item.selected ? '已选' : '未选'}}，{{item.selectionNote || ''}}">
+      <view class="grow">
+        <text class="strong wrap">{{item.displayName}}</text>
+        <text wx:if="{{item.username && item.username !== item.displayName}}" class="small muted wrap">　{{item.username}}</text>
+        <text class="meta wrap">{{item.group}}</text>
+        <text wx:if="{{item.selectionNote}}" class="meta wrap {{item.selectionDisabled ? 'locked' : 'accent'}}">{{item.selectionNote}}</text>
+      </view>
+      <text wx:if="{{item.selectionDisabled}}" class="pill {{item.selected ? 'warn' : ''}}">{{item.selected ? '须保留' : '不可选'}}</text>
+      <view wx:else class="check" aria-hidden="true">{{item.selected ? '✓' : ''}}</view>
+    </button>
+  </scroll-view>
+  <view wx:else class="empty">
+    <text>{{members.length ? '没有符合条件的队员' : '暂无可选队员'}}</text>
+    <button wx:if="{{members.length}}" class="link-btn" bindtap="resetFilters" disabled="{{disabled}}">清除筛选</button>
+  </view>
+</view>

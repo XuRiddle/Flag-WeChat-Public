@@ -1,0 +1,91 @@
+<view class="stack editor">
+  <view class="row between editor-toolbar">
+    <text class="heading grow">编辑场次</text><button class="link-btn btn-compact" bindtap="close" disabled="{{busy}}">关闭</button>
+  </view>
+  <view class="card">
+    <text class="heading section-top">基本信息</text>
+    <text wx:if="{{basicsLocked}}" class="notice info detail">有请假、考勤记录或状态已变化，基本信息暂不可编辑。</text>
+    <block wx:else>
+      <view class="field">
+        <label class="label" for="edit-session-name">场次名称</label>
+        <input id="edit-session-name" class="control" maxlength="120" value="{{basics.name}}" data-field="name" bindinput="editBasics" disabled="{{busy}}" />
+      </view>
+      <view class="field">
+        <label class="label" for="edit-session-location">集合地点</label>
+        <input id="edit-session-location" class="control" maxlength="120" value="{{basics.location}}" data-field="location" bindinput="editBasics" disabled="{{busy}}" />
+      </view>
+      <view class="row row-start">
+        <view class="field grow">
+          <text class="label">集合时间</text>
+          <picker mode="time" value="{{basics.scheduledTime || '18:00'}}" data-field="scheduledTime" bindchange="editBasics" disabled="{{busy}}">
+            <view class="control picker-value"><text>{{basics.scheduledTime || '请选择'}}</text><text class="chevron">›</text></view>
+          </picker>
+        </view>
+        <view class="field grow">
+          <text class="label">结束时间</text>
+          <picker mode="time" value="{{basics.endTime || '19:00'}}" data-field="endTime" bindchange="editBasics" disabled="{{busy}}">
+            <view class="control picker-value"><text>{{basics.endTime || '请选择'}}</text><text class="chevron">›</text></view>
+          </picker>
+        </view>
+      </view>
+      <button class="btn btn-full" bindtap="saveBasics" disabled="{{busy}}" loading="{{busy === 'basics'}}">保存基本信息</button>
+    </block>
+  </view>
+  <view wx:if="{{training}}" class="card">
+    <text class="heading section-top">训练人员范围</text>
+    <text wx:if="{{busy === 'context'}}" class="meta" aria-live="polite">正在读取发布对象…</text>
+    <view wx:elif="{{contextError}}">
+      <text class="notice error detail">{{contextError}}</text>
+      <button class="link-btn" bindtap="loadContext" disabled="{{busy}}">重试读取发布对象</button>
+    </view>
+    <block wx:elif="{{scopes.length}}">
+      <view class="field">
+        <text class="label">发布对象</text>
+        <picker range="{{scopes}}" range-key="label" value="{{scopeIndex}}" bindchange="chooseScope" disabled="{{busy}}">
+          <view class="control picker-value"><text class="grow wrap">{{scopes[scopeIndex].label}}</text><text class="chevron">›</text></view>
+        </picker>
+        <text class="meta">{{session.targetMemberCategory === 'RESERVE' ? '参训身份 · 预备役' : session.targetMemberCategory === 'FORMAL' ? '参训身份 · 正式役' : '参训身份 · 全部身份'}}</text>
+      </view>
+      <view wx:if="{{scopes[scopeIndex].groupId}}" class="field">
+        <button class="btn btn-full" bindtap="syncMembers" disabled="{{busy}}">采用小组最新名单</button>
+        <text wx:if="{{busy === 'candidates'}}" class="meta">正在读取可选队员…</text>
+        <button wx:elif="{{!candidates}}" class="link-btn" bindtap="loadCandidates" disabled="{{busy}}">读取可选队员</button>
+        <block wx:elif="{{memberIds !== null}}">
+          <text class="meta">本场已选 {{memberIds.length}} 人</text>
+          <input class="control candidate-search" placeholder="搜索姓名或身份" value="{{search}}" bindinput="searchMembers" disabled="{{busy}}" />
+          <scroll-view wx:if="{{shownMembers.length}}" class="editor-candidates {{shownMembers.length > 4 ? 'editor-candidates-scroll' : ''}}"
+            scroll-y="{{shownMembers.length > 4}}">
+            <button wx:for="{{shownMembers}}" wx:key="id" class="editor-member row between {{item.selected ? 'selected' : ''}}"
+              aria-label="{{item.displayName}}{{item.selected ? '，已选' : '，未选'}}" data-id="{{item.id}}" bindtap="toggleMember" disabled="{{busy}}">
+              <view class="grow"><text class="strong wrap">{{item.displayName}}</text><text class="meta">{{item.categoryLabel}}</text></view>
+              <text class="shrink-none">{{item.selected ? '✓' : '＋'}}</text>
+            </button>
+          </scroll-view>
+          <text wx:else class="meta">暂无匹配队员</text>
+        </block>
+      </view>
+      <button wx:if="{{scopeChanged}}" class="btn btn-full" bindtap="previewAudience" disabled="{{busy}}"
+        loading="{{busy === 'preview'}}">{{preview ? '重新预览人员范围' : '预览人员范围'}}</button>
+      <view wx:if="{{preview}}" class="section">
+        <text wx:if="{{scopes[scopeIndex].groupId}}" class="detail">保存后本场参训 {{preview.members.length}} 人。</text>
+        <block wx:if="{{preview.affectedLeaves.length}}">
+          <text class="notice detail">{{preview.affectedLeaves.length}} 条有效请假受影响。请选择处理方式。</text>
+          <text wx:for="{{preview.affectedLeaves}}" wx:key="id" class="meta wrap">{{item.name}} · {{item.status === 'APPROVED' ? '已批准' : '待审批'}}</text>
+          <radio-group bindchange="chooseResolution" class="section">
+            <label class="row field"><radio value="TRANSFER" checked="{{resolution === 'TRANSFER'}}" disabled="{{busy || transfers.length === 1}}" color="var(--flag-accent)" /><text class="grow">转移到已有训练</text></label>
+            <label class="row field"><radio value="CANCEL" checked="{{resolution === 'CANCEL'}}" disabled="{{busy}}" color="var(--flag-accent)" /><text class="grow">取消受影响的请假</text></label>
+          </radio-group>
+          <text wx:if="{{transfers.length === 1}}" class="meta">没有可同时接收这些请假的训练场次。</text>
+          <picker wx:if="{{resolution === 'TRANSFER'}}" class="field" range="{{transfers}}" range-key="label" value="{{transferIndex}}"
+            bindchange="chooseTransfer" disabled="{{busy}}">
+            <view class="control picker-value"><text class="grow wrap">{{transfers[transferIndex].label}}</text><text class="chevron">›</text></view>
+          </picker>
+        </block>
+        <text wx:else class="detail">本次调整无需处理已有请假。</text>
+        <button class="btn btn-primary btn-full section" bindtap="saveAudience" loading="{{busy === 'audience'}}"
+          disabled="{{busy || (preview.affectedLeaves.length && (!resolution || (resolution === 'TRANSFER' && !transferIndex)))}}">保存人员范围</button>
+      </view>
+    </block>
+  </view>
+  <view wx:if="{{error}}" class="notice error wrap" aria-live="polite">{{error}}</view>
+</view>

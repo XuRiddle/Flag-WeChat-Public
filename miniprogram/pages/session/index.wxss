@@ -1,9 +1,15 @@
+.session-tags { display: flex; flex-wrap: wrap; gap: 8rpx; margin-bottom: 12rpx; }
+.session-time { display: block; margin-top: 10rpx; font-size: 27rpx; font-weight: 600; }
+.session-deadline { margin-top: 16rpx; }
+.deadline-note { display: block; margin-top: 4rpx; font-size: 25rpx; }
+.session-buttons { margin-top: 16rpx; flex-wrap: wrap; gap: 12rpx; }
+.session-buttons .btn { flex: 1 1 185rpx; padding: 14rpx 10rpx; font-size: 27rpx; }
 .roster-trigger { min-height: 86rpx; }
 .roster-edit { margin-top: 12rpx; padding-bottom: 8rpx; }
 .roster-count { text-align: right; }
 .roster-status { white-space: normal; text-align: right; max-width: 36%; }
 .note-input { height: 138rpx; min-height: 138rpx; margin-top: 12rpx; }
-.evaluation-note { margin-bottom: 14rpx; }
-.roster-categories { margin-bottom: 12rpx; }
+.roster-categories { margin-bottom: 10rpx; }
+.roster-filters { margin-bottom: 14rpx; }
 .confirmation { min-height: 66rpx; font-size: 26rpx; }
-.footer.roster-footer { position: sticky; bottom: 0; margin: 20rpx -32rpx -44rpx; }
+.footer.roster-footer { position: sticky; bottom: 0; margin: 20rpx -28rpx -44rpx; }

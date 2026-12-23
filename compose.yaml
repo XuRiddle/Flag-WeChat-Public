@@ -1,0 +1,22 @@
+name: flag-wechat-public
+
+services:
+  mini-api:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:8080"
+    volumes:
+      - ./deploy/Caddyfile.local:/etc/caddy/Caddyfile:ro
+      - ./deploy/mini-api.caddy:/etc/caddy/mini-api.caddy:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 20s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+
+networks:
+  default:
+    external: true
+    name: ${FLAG_NETWORK:-flag-demo_default}

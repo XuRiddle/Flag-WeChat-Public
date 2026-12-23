@@ -7,6 +7,9 @@ const visible = new WeakSet<object>()
 
 Component({
   properties: {
+    navigation: Object,
+    navigationTitle: String,
+    tabPage: { type: Boolean, value: false },
     hideHolidayHeader: { type: Boolean, value: false },
     hideMotionOverlays: { type: Boolean, value: false },
   },

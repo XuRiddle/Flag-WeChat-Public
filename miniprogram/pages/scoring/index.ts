@@ -6,6 +6,7 @@ import { assignmentCounts, attendanceCell, eventStatus, matchesMember, memberCat
 import { messageOf, routeParam, type Input, type NumberPicker, type Tap } from '../../lib/ui'
 
 const tabs = [
+  { value: 'attendance', label: '我的考勤' },
   { value: 'score', label: '计分明细' },
   { value: 'statistics', label: '队员统计' },
   { value: 'assignment', label: '任务安排参考' },
@@ -14,6 +15,7 @@ const assignmentModes = [
   { value: 'TASK', label: '逐场任务' }, { value: 'TRAINING', label: '逐场训练' }, { value: 'SUMMARY', label: '队员汇总' },
 ] as const
 type AssignmentMode = typeof assignmentModes[number]['value']
+const formalCategory = memberCategories.findIndex(item => item.value === 'formal')
 const monthsAll = { value: '', label: '全部月份' }
 const rowLimit = 24
 const sessionLimit = 16
@@ -44,6 +46,7 @@ type EventRow = ScoreEvent & ReturnType<typeof eventStatus> & { date: string }
 type SwitchEvent = WechatMiniprogram.CustomEvent<{ value: boolean }>
 
 Page({
+  categoriesByMode: { TASK: formalCategory, TRAINING: 0, SUMMARY: 0 },
   assignmentSessions: [] as AssignmentSession[],
   data: {
     loading: true, error: '', scoreScope: '', reportScope: '', tab: '', initialTab: '', tabs, request: 0, detailRequest: 0,
@@ -65,7 +68,10 @@ Page({
     return this.initialize()
   },
   async onPullDownRefresh() {
-    try { await (this.data.selected ? this.loadEvents() : this.retry()) } finally { wx.stopPullDownRefresh() }
+    try {
+      if (this.data.tab === 'attendance') await this.selectComponent('#personal-attendance')?.load()
+      else await (this.data.selected ? this.loadEvents() : this.retry())
+    } finally { wx.stopPullDownRefresh() }
   },
   retry() { return this.data.tab ? this.load() : this.initialize() },
 
@@ -74,13 +80,11 @@ Page({
     try {
       const user = await requireUser({ memberOnly: true })
       if (!user) return
-      if (!canReadReports(user)) {
-        this.setData({ loading: false, error: '当前账号没有计分或统计查看权限' })
-        return
-      }
       const scope = scoringScope(user)
-      const visibleTabs = scope ? tabs : tabs.slice(1)
-      const tab = visibleTabs.find(item => item.value === this.data.initialTab)?.value ?? visibleTabs[0].value
+      const personalOnly = ['reserve_first', 'reserve_second'].includes(user.memberType) || !canReadReports(user)
+      const visibleTabs = personalOnly ? tabs.slice(0, 1) : tabs.filter(item => item.value !== 'score' || scope)
+      const tab = visibleTabs.find(item => item.value === this.data.initialTab)?.value
+        ?? (scope && !personalOnly ? 'score' : 'attendance')
       this.setData({
         tabs: visibleTabs, tab, reportScope: reportScopeLabel(user),
         scoreScope: scope === 'team' ? '全队' : scope === 'squad' ? '所带分队' : '职责范围及本人',
@@ -97,11 +101,12 @@ Page({
     const request = this.data.request + 1
     this.assignmentSessions = []
     this.setData({
-      request, loading: true, error: '', semesterName: '', activeSemester: false,
+      request, loading: tab !== 'attendance', error: '', semesterName: '', activeSemester: false,
       scores: [], statistics: [], assignments: [], scoreRows: [], statisticsRows: [], assignmentRows: [],
       columns: [], matrix: [], assignmentCount: 0, sessionCount: 0, rowPage: 0, sessionPage: 0,
       sorts: tab === 'score' ? scoreSort : tab === 'statistics' ? statisticsSort : assignmentSort,
     })
+    if (tab === 'attendance') return
     try {
       if (tab === 'score') {
         const result = await api<{ semester: { name: string } | null; members: ScoreMember[] }>('/scoring/summary')
@@ -128,7 +133,8 @@ Page({
           const assignment = result as AssignmentReport
           const supportsMatrix = Array.isArray(assignment.sessions)
           this.assignmentSessions = assignment.sessions ?? []
-          this.setData({ assignments: assignment.members, supportsMatrix })
+          const mode = supportsMatrix ? this.data.assignmentMode : 'SUMMARY'
+          this.setData({ assignments: assignment.members, supportsMatrix, category: this.categoriesByMode[mode] })
         }
       }
       this.applyFilters()
@@ -142,7 +148,7 @@ Page({
   chooseTab(event: Tap) {
     const tab = event.currentTarget.dataset.value
     if (tab === this.data.tab || !this.data.tabs.some(item => item.value === tab)) return
-    this.setData({ tab, sort: 0 })
+    this.setData({ tab, sort: 0, category: 0, monthIndex: 0, search: '' })
     return this.load()
   },
 
@@ -154,7 +160,13 @@ Page({
   },
 
   search(event: Input) { this.setData({ search: event.detail.value }); this.applyFilters() },
-  chooseCategory(event: Tap) { this.setData({ category: Number(event.currentTarget.dataset.index) }); this.applyFilters() },
+  chooseCategory(event: Tap) {
+    const category = Number(event.currentTarget.dataset.index)
+    if (!memberCategories[category]) return
+    if (this.data.tab === 'assignment') this.categoriesByMode[this.data.supportsMatrix ? this.data.assignmentMode : 'SUMMARY'] = category
+    this.setData({ category })
+    this.applyFilters()
+  },
   chooseSort(event: NumberPicker) { this.setData({ sort: Number(event.detail.value) }); this.applyFilters() },
   choosePeriod(event: NumberPicker) { this.setData({ period: Number(event.detail.value) }); this.applyFilters() },
   chooseSize(event: NumberPicker) { this.setData({ size: Number(event.detail.value) }); this.applyFilters() },
@@ -162,7 +174,7 @@ Page({
   chooseAssignmentMode(event: Tap) {
     const entry = assignmentModes.find(item => item.value === event.currentTarget.dataset.value)
     if (!entry || this.data.assignmentMode === entry.value) return
-    this.setData({ assignmentMode: entry.value, monthIndex: 0 })
+    this.setData({ assignmentMode: entry.value, monthIndex: 0, category: this.categoriesByMode[entry.value] })
     this.applyFilters()
   },
   chooseMonth(event: NumberPicker) {
@@ -187,6 +199,7 @@ Page({
     if (row && column && cell?.detail) wx.showModal({ title: row.name + ' · ' + cell.label, content: column.date + '\n' + column.name + '\n' + cell.detail, showCancel: false })
   },
   resetFilters() {
+    if (this.data.tab === 'assignment') this.categoriesByMode[this.data.supportsMatrix ? this.data.assignmentMode : 'SUMMARY'] = 0
     this.setData({ search: '', category: 0, sort: 0, period: 0, size: 0, candidatesOnly: true, monthIndex: 0 })
     this.applyFilters()
   },

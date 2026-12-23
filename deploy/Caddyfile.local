@@ -1,0 +1,13 @@
+{
+    admin off
+}
+
+:8080 {
+    route {
+        # The simulator uses /api. Reuse the production allowlist and PATCH handling.
+        @outside not path /api/*
+        respond @outside 404
+        rewrite * /mini{uri}
+        import /etc/caddy/mini-api.caddy
+    }
+}

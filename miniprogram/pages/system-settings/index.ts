@@ -1,26 +1,39 @@
 import { api, ApiError, discardApiTempFile, downloadApiFile, requireUser } from '../../lib/api'
 import { chinaDate, dateLabel } from '../../lib/format'
-import { archiveRow, policyPaths, policyPayload, semesterActions, trainingForm, volunteerForm,
-  type PolicyForm, type PolicyTab, type SemesterAction, type SemesterArchive, type SettingsTab, type TrainingResponse, type VolunteerResponse } from '../../lib/system-settings'
+import { archiveRow, attendanceAutomationPaths, automationChanged, automationForm, automationKeys, automationPayload,
+  policyChanged, policyPath, policyPayload, semesterActions, trainingForm, volunteerForm,
+  type AttendanceAutomation, type AutomationForm, type PolicyForm, type PolicyTab,
+  type SemesterAction, type SemesterArchive, type SettingsTab, type VolunteerResponse } from '../../lib/system-settings'
 import { confirmAction, feedback, messageOf, routeParam, type Input, type Tap } from '../../lib/ui'
 
 const sections = [
   { id: 'archives', label: '学期档案' }, { id: 'volunteer', label: '志愿时长设置' },
-  { id: 'training', label: '训练默认信息' }, { id: 'mail', label: '邮件图片限制' }, { id: 'protection', label: '数据保护' },
+  { id: 'training', label: '训练默认信息' }, { id: 'automation', label: '考勤自动处理' },
+  { id: 'mail', label: '邮件图片限制' }, { id: 'protection', label: '数据保护' },
 ] as const
 const blankSemester = { name: '', startsOn: '', endsOn: '', baseHours: '20', copyCurrentMembers: true, activate: false }
+function nextDraft(archives: SemesterArchive[]) {
+  const current = archives.find(item => item.isActive)
+  const suggestion = current?.suggestion
+  return { ...blankSemester, name: suggestion?.name ?? '', startsOn: suggestion?.startsOn ?? '', endsOn: suggestion?.endsOn ?? '',
+    baseHours: String(suggestion?.baseHours ?? current?.baseHours ?? blankSemester.baseHours) }
+}
 type Toggle = WechatMiniprogram.CustomEvent<{ value: boolean }>
+type AutomationKind = keyof typeof attendanceAutomationPaths
 
 Page({
   active: true,
   reading: false,
+  refreshArchives: false,
   forms: {} as Partial<Record<PolicyTab, PolicyForm>>,
+  timers: {} as Partial<Record<AutomationKind, AutomationForm>>,
   data: {
     sections, tab: 'archives' as SettingsTab, allowed: false, loading: true, saving: false,
     error: '', actionError: '', conflict: false, notice: '', dirty: false,
     archives: [] as ReturnType<typeof archiveRow>[], creating: false, semesterDraft: { ...blankSemester },
     startLabel: '', endLabel: '', form: null as PolicyForm | null, openGroups: [true] as boolean[],
-    canExport: false, snapshotPath: '', snapshotName: '',
+    automationKind: 'TRAINING' as AutomationKind, automation: null as AutomationForm | null, automationDirty: false,
+    canActivate: false, earliestStart: '', canManageSessions: false, canExport: false, snapshotPath: '', snapshotName: '',
   },
 
   async onLoad(options) {
@@ -31,6 +44,13 @@ Page({
   onUnload() {
     this.active = false
     discardApiTempFile(this.data.snapshotPath)
+  },
+  leavingForReview() { this.refreshArchives = true },
+  onShow() {
+    if (this.refreshArchives && this.data.tab === 'archives') {
+      this.refreshArchives = false
+      return this.load()
+    }
   },
   async onPullDownRefresh() { try { await this.load() } finally { wx.stopPullDownRefresh() } },
   async load() {
@@ -44,16 +64,23 @@ Page({
       if (user.role !== 'admin') throw new Error('系统设置仅向系统管理员开放')
       this.setData({
         allowed: true,
+        canManageSessions: (user.globalCapabilities ?? user.capabilities).includes('attendance.manage'),
         canExport: (user.globalCapabilities ?? user.capabilities).includes('business.snapshot.export'),
       })
       if (tab === 'archives') {
         const result = await api<SemesterArchive[]>('/semesters')
-        if (this.active) this.setData({ archives: result.map(archiveRow) })
+        const canActivate = !result.some(item => item.isActive && item.status !== 'CLOSED')
+        const archives = result.map(archiveRow)
+        if (this.active) this.setData({ archives, canActivate, earliestStart: archives.find(item => item.isActive)?.nextStartsOn ?? '',
+          ...(!canActivate && this.data.semesterDraft.activate ? { 'semesterDraft.activate': false } : {}) })
+      } else if (tab === 'automation') {
+        const kind = this.data.automationKind
+        const result = await api<AttendanceAutomation>(attendanceAutomationPaths[kind])
+        if (this.active) this.setAutomation(automationForm(result, this.timers[kind]))
       } else if (tab === 'volunteer' || tab === 'training') {
         const previous: PolicyForm | undefined = this.forms[tab]
-        const next = tab === 'volunteer'
-          ? volunteerForm(await api<VolunteerResponse>(policyPaths.volunteer), previous)
-          : trainingForm(await api<TrainingResponse>(policyPaths.training), previous)
+        const policy = await api<VolunteerResponse>(policyPath)
+        const next = tab === 'volunteer' ? volunteerForm(policy, previous) : trainingForm(policy, previous)
         if (!this.active) return
         this.forms[tab] = next
         this.setData({ form: next })
@@ -61,7 +88,10 @@ Page({
         if (previous?.dirty && previous.semester.id !== next.semester.id) feedback('已切换到当前学期的设置')
       }
     } catch (error) {
-      if (this.active) this.setData({ error: messageOf(error) })
+      if (this.active) this.setData({
+        error: tab === 'automation' && error instanceof ApiError && error.status === 404
+          ? '当前 Flag 服务或小程序网关尚未开放考勤自动处理设置' : messageOf(error),
+      })
     } finally {
       this.reading = false
       if (this.active) this.setData({ loading: false })
@@ -80,8 +110,9 @@ Page({
   },
   updateUnloadAlert() {
     const forms: Partial<Record<PolicyTab, PolicyForm>> = this.forms
-    const dirty = Boolean(forms.volunteer?.dirty || forms.training?.dirty || (this.data.creating &&
-      JSON.stringify(this.data.semesterDraft) !== JSON.stringify(blankSemester)))
+    const timers: Partial<Record<AutomationKind, AutomationForm>> = this.timers
+    const dirty = Boolean(forms.volunteer?.dirty || forms.training?.dirty || Object.values(timers).some(automationChanged) || (this.data.creating &&
+      JSON.stringify(this.data.semesterDraft) !== JSON.stringify(nextDraft(this.data.archives))))
     if (dirty === this.data.dirty) return
     this.setData({ dirty })
     if (dirty) wx.enableAlertBeforeUnload?.({ message: '系统设置有未保存的修改，确定离开吗？' })
@@ -98,9 +129,17 @@ Page({
     if (!form || saving || loading || (tab !== 'volunteer' && tab !== 'training') || form.semester.status === 'CLOSED') return
     const key = event.currentTarget.dataset.key
     const fields = form.groups.flatMap(group => group.fields)
-    if (!fields.some(field => field.key === key)) return
+    const editedField = fields.find(field => field.key === key)
+    if (!editedField || (editedField.when && !form.values[editedField.when])) return
     const values: PolicyForm['values'] = { ...form.values, [key]: event.detail.value }
-    const next = { ...form, values, dirty: fields.some(field => values[field.key] !== field.value) }
+    if (key.startsWith('independent.') && event.detail.value === true && !editedField.value) {
+      const category = key.split('.')[1]
+      for (const field of fields.filter(item => item.when === key)) {
+        const sharedKey = field.key.replace('byMemberCategory.' + category + '.', '').replace('weekday.' + category + '.', 'weekday.')
+        if (form.values[field.key] === field.value && form.values[sharedKey] !== undefined) values[field.key] = form.values[sharedKey]
+      }
+    }
+    const next = { ...form, values, dirty: policyChanged({ ...form, values }) }
     this.forms[tab] = next
     this.setData({ form: next })
     this.updateUnloadAlert()
@@ -119,7 +158,12 @@ Page({
     if (!form?.dirty || saving || loading || conflict || form.semester.status === 'CLOSED' || (tab !== 'volunteer' && tab !== 'training')) return
     this.setData({ saving: true, actionError: '', notice: '' })
     try {
-      const result = await api<{ version: string; message: string }>(policyPaths[tab] + '/' + form.semester.id, { method: 'PATCH', data: policyPayload(form) })
+      const data = policyPayload(form)
+      const affectsScores = tab === 'volunteer' || form.groups.some(group => group.fields.some(field =>
+        field.invert && form.values[field.key] !== field.value))
+      if (affectsScores && !await confirmAction('保存计分规则', '将按新规则更新本学期分数与志愿时长，包括已封账场次。出勤记录不变。')) return
+      if (!this.active) return
+      const result = await api<{ version: string; message: string }>(policyPath + '/' + form.semester.id, { method: 'PATCH', data })
       if (!this.active) return
       delete this.forms[tab]
       this.setData({ form: null, notice: result.message })
@@ -130,10 +174,60 @@ Page({
     if (this.active && !this.forms[tab]) await this.load()
   },
 
+  chooseAutomation(event: Tap) {
+    const kind = event.currentTarget.dataset.kind
+    if ((kind !== 'TRAINING' && kind !== 'TASK') || kind === this.data.automationKind ||
+      this.data.tab !== 'automation' || this.data.loading || this.data.saving) return
+    this.setData({ automationKind: kind, automation: null, automationDirty: false, notice: '' })
+    return this.load()
+  },
+  setAutomation(automation: AutomationForm) {
+    this.timers[this.data.automationKind] = automation
+    this.setData({ automation, automationDirty: automationChanged(automation) })
+    this.updateUnloadAlert()
+  },
+  editAutomation(event: Input) {
+    const { automation, tab, saving, loading } = this.data
+    const key = automationKeys.find(item => item === event.currentTarget.dataset.key)
+    if (!automation || !key || tab !== 'automation' || saving || loading) return
+    this.setAutomation({ ...automation, values: { ...automation.values, [key]: event.detail.value } })
+  },
+  discardAutomation() {
+    const { automation, tab, saving, loading } = this.data
+    if (!automation || tab !== 'automation' || saving || loading) return
+    this.setAutomation(automationForm(automation.source))
+    return this.load()
+  },
+  async saveAutomation() {
+    const { automation, automationDirty, tab, loading, saving, conflict } = this.data
+    if (!automation || !automationDirty || tab !== 'automation' || loading || saving || conflict) return
+    this.setData({ saving: true, actionError: '', notice: '' })
+    try {
+      const kind = this.data.automationKind
+      const data = automationPayload(automation)
+      const name = kind === 'TASK' ? '任务' : '训练'
+      if (!await confirmAction('保存' + name + '时限', name + '日结束后 ' + data.closeAfterHours + ' 小时关闭，再过 ' +
+        data.sealAfterHours + ' 小时封账。保存后立即检查已有场次，到期会封账计分。') || !this.active) return
+      const saved = await api<AttendanceAutomation & { message: string }>(attendanceAutomationPaths[kind], {
+        method: 'PATCH', data,
+      })
+      if (this.active) {
+        this.setAutomation(automationForm(saved))
+        this.setData({ notice: saved.message })
+      }
+    } catch (error) {
+      if (this.active) this.setData({ actionError: messageOf(error), conflict: error instanceof ApiError && error.status === 409 })
+    } finally { if (this.active) this.setData({ saving: false }) }
+  },
+
   async toggleCreate() {
     if (this.data.loading || this.data.saving || !this.data.allowed) return
-    if (!this.data.creating) { this.setData({ creating: true }); return }
-    if (JSON.stringify(this.data.semesterDraft) !== JSON.stringify(blankSemester)
+    if (!this.data.creating) {
+      const draft = nextDraft(this.data.archives)
+      this.setData({ creating: true, semesterDraft: draft, startLabel: dateLabel(draft.startsOn), endLabel: dateLabel(draft.endsOn) })
+      return
+    }
+    if (JSON.stringify(this.data.semesterDraft) !== JSON.stringify(nextDraft(this.data.archives))
       && !await confirmAction('取消创建学期', '取消后会清除本次填写的内容。')) return
     if (this.active) this.clearCreate()
   },
@@ -150,9 +244,13 @@ Page({
   },
   async createSemester() {
     const { semesterDraft, saving, loading, creating, allowed } = this.data
-    if (!creating || saving || loading || !allowed) return
+    if (!creating || saving || loading || !allowed || (semesterDraft.activate && !this.data.canActivate)) return
     const name = semesterDraft.name.trim()
     const baseHours = Number(semesterDraft.baseHours)
+    if (semesterDraft.startsOn && semesterDraft.startsOn < this.data.earliestStart) {
+      this.setData({ actionError: '新学期最早可从 ' + dateLabel(this.data.earliestStart) + ' 开始。' })
+      return
+    }
     if (name.length < 4 || !semesterDraft.startsOn || !semesterDraft.endsOn || semesterDraft.startsOn > semesterDraft.endsOn
       || !semesterDraft.baseHours.trim() || !Number.isFinite(baseHours) || baseHours < 0 || baseHours > 500) {
       this.setData({ actionError: '请填写有效的学期名称、起止日期和 0 至 500 小时的满志愿时长。' })
@@ -178,7 +276,7 @@ Page({
     const info = semesterActions[action]
     const item = this.data.archives.find(archive => archive.id === id)
     if (!item || !info || this.data.loading || this.data.saving || !this.data.allowed) return
-    const available = action === 'activate' ? item.status === 'DRAFT'
+    const available = action === 'activate' ? item.status === 'DRAFT' && this.data.canActivate
       : item.isActive && (action === 'start-review' ? item.status === 'ACTIVE'
         : item.status === 'REVIEW' && (action !== 'close' || !item.hasPending))
     if (!available) return

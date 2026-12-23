@@ -1,9 +1,6 @@
 <skin-shell>
 <view class="page">
-  <view class="row between page-heading">
-    <text class="title grow">训练请假</text>
-    <navigator wx:if="{{loaded}}" class="btn btn-primary shrink-none" url="/pages/leave-form/index">申请请假</navigator>
-  </view>
+  <navigator wx:if="{{loaded}}" class="btn btn-primary btn-full section-top" url="/pages/leave-form/index">申请请假</navigator>
   <view wx:if="{{loaded}}" class="segments">
     <button class="segment {{!focus && tab === 'mine' ? 'active' : ''}}" data-tab="mine" bindtap="chooseTab">我的申请</button>
     <button wx:if="{{canReview}}" class="segment {{!focus && tab === 'review' ? 'active' : ''}}" data-tab="review" bindtap="chooseTab">待我审批</button>

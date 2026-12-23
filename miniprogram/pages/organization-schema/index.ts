@@ -3,10 +3,11 @@ import { departmentChoices, departmentTree, scopeLabels, type CapabilityOption, 
 import { feedback, messageOf, type Input, type NumberPicker, type Tap } from '../../lib/ui'
 
 type EditorKind = 'departments' | 'positions'
+type CurrentMember = { id: string; displayName: string; currentPositionCodes?: string[] }
 type Toggle = WechatMiniprogram.CustomEvent<{ value: boolean }>
 type Editor = {
   kind: EditorKind; key: string; name: string; description: string; parent: string; sortOrder: string
-  isActive: boolean; wasActive: boolean; endAppointments: boolean; activeMemberCount: number; grants: PositionGrant[]
+  isActive: boolean; endAppointments: boolean; openAppointmentCount: number; grants: PositionGrant[]
 }
 const endpoint = '/developer/organization-schema'
 
@@ -14,13 +15,15 @@ Page({
   data: {
     loading: true, saving: false, error: '', actionError: '', ready: false, conflicted: false,
     selected: '', departments: [] as ReturnType<typeof departmentTree>, selectedName: '',
-    positions: [] as { code: string; name: string; path: string; isActive: boolean; detail: string }[],
+    positions: [] as { code: string; name: string; path: string; isActive: boolean; detail: string; holders: string }[],
     editor: null as Editor | null, parents: [] as ReturnType<typeof departmentChoices>, parentIndex: 0,
     capabilityChoices: [] as { code: string; label: string }[], capabilityIndex: 0,
     scopes: [] as { value: PositionGrant['scopeType']; label: string }[], scopeIndex: 0,
+    grantAction: '', canSetGrant: false,
     grants: [] as { key: string; name: string; scope: string }[],
   },
   catalog: null as OrganizationCatalog | null,
+  holders: {} as Record<string, string[]>,
   active: true,
   loading: false,
 
@@ -35,7 +38,19 @@ Page({
       const user = await requireUser({ memberOnly: true })
       if (!user || !this.active) return
       if (user.systemAccessLevel !== 'DEVELOPER') throw new Error('当前账号没有队伍架构设置权限')
-      const catalog = await api<OrganizationCatalog>(endpoint)
+      const canRead = user.capabilities.some(code => code === 'organization.structure.read' || code === 'organization.structure.manage')
+      const [catalog, overview] = await Promise.all([
+        api<OrganizationCatalog>(endpoint),
+        canRead ? api<{ members: CurrentMember[] }>('/organization').catch(() => null) : null,
+      ])
+      const holders: Record<string, string[]> = {}
+      for (const person of overview?.members ?? []) {
+        for (const code of new Set(person.currentPositionCodes ?? [])) {
+          if (!holders[code]) holders[code] = []
+          holders[code].push(person.displayName)
+        }
+      }
+      this.holders = holders
       if (this.active) this.install(catalog)
     } catch (error) {
       if (this.active) this.setData({ error: error instanceof ApiError && error.status === 404
@@ -63,7 +78,9 @@ Page({
       .map(position => ({
         code: position.code, name: position.name, path: paths.get(position.departmentId) ?? '',
         isActive: position.isActive !== false,
-        detail: (position.activeMemberCount ?? 0) + ' 人任职 · ' + (position.grants?.length ?? 0) + ' 项授权',
+        holders: this.holders[position.code]?.length === position.activeMemberCount
+          ? (this.holders[position.code] ?? []).join('、') : '',
+        detail: (position.activeMemberCount ?? 0) + ' 人在任 · ' + (position.grants?.length ?? 0) + ' 项授权',
       }))
     this.setData({ selected: selected?.id ?? '', selectedName: selected?.name ?? '全部部门', positions })
   },
@@ -80,8 +97,8 @@ Page({
     this.openEditor({
       kind: 'departments', key: item?.id ?? '', name: item?.name ?? '', description: item?.description ?? '',
       parent: item ? item.parentId ?? '' : String(event.currentTarget.dataset.parent ?? ''),
-      sortOrder: String(item?.sortOrder ?? 0), isActive: item?.isActive !== false, wasActive: item?.isActive !== false,
-      endAppointments: false, activeMemberCount: 0, grants: [],
+      sortOrder: String(item?.sortOrder ?? 0), isActive: item?.isActive !== false,
+      endAppointments: false, openAppointmentCount: 0, grants: [],
     })
   },
   editPosition(event: Tap) {
@@ -92,7 +109,7 @@ Page({
     this.openEditor({
       kind: 'positions', key: item?.code ?? '', name: item?.name ?? '', description: item?.description ?? '',
       parent: item?.departmentId ?? this.data.selected, sortOrder: String(item?.sortOrder ?? 0), isActive: item?.isActive !== false,
-      wasActive: item?.isActive !== false, endAppointments: false, activeMemberCount: item?.activeMemberCount ?? 0,
+      endAppointments: false, openAppointmentCount: item?.openAppointmentCount ?? item?.activeMemberCount ?? 0,
       grants: [...(item?.grants ?? [])],
     })
   },
@@ -134,14 +151,25 @@ Page({
     const capability: CapabilityOption | undefined = this.catalog?.capabilityOptions?.[index]
     const scopes = capability?.scopeTypes.map(value => ({ value, label: scopeLabels[value] })) ?? []
     this.setData({ capabilityIndex: index, scopes, scopeIndex: 0 })
+    this.updateGrantAction()
   },
-  chooseScope(event: NumberPicker) { this.setData({ scopeIndex: Number(event.detail.value) }) },
+  chooseScope(event: NumberPicker) {
+    this.setData({ scopeIndex: Number(event.detail.value) })
+    this.updateGrantAction()
+  },
+  updateGrantAction() {
+    const { editor, scopes, scopeIndex, capabilityIndex, capabilityChoices } = this.data
+    const code = capabilityChoices[capabilityIndex]?.code
+    const scope = scopes[scopeIndex]?.value
+    const existing = editor?.grants.find(grant => grant.capabilityCode === code)
+    this.setData({ grantAction: existing ? '更新授权范围' : '添加授权', canSetGrant: Boolean(code && scope && existing?.scopeType !== scope) })
+  },
   addGrant() {
     const { editor, scopes, scopeIndex, capabilityIndex, capabilityChoices } = this.data
     const code = capabilityChoices[capabilityIndex]?.code
     const scope = scopes[scopeIndex]?.value
-    if (!editor || this.data.saving || !code || !scope || editor.grants.some(grant => grant.capabilityCode === code && grant.scopeType === scope)) return
-    const grants = [...editor.grants, { capabilityCode: code, scopeType: scope }]
+    if (!editor || this.data.saving || !code || !scope || !this.data.canSetGrant) return
+    const grants = [...editor.grants.filter(grant => grant.capabilityCode !== code), { capabilityCode: code, scopeType: scope }]
     this.setData({ 'editor.grants': grants })
     this.renderGrants(grants)
   },
@@ -158,6 +186,7 @@ Page({
       key: grant.capabilityCode + ':' + grant.scopeType,
       name: capabilities.get(grant.capabilityCode)?.name ?? grant.capabilityCode, scope: scopeLabels[grant.scopeType],
     })) })
+    this.updateGrantAction()
   },
   async save() {
     const { editor, conflicted } = this.data
@@ -174,8 +203,8 @@ Page({
         data = { ...common, parentId: editor.parent || null }
       } else {
         if (!editor.parent) throw new Error('请选择职务所属部门')
-        if (editor.key && editor.wasActive && !editor.isActive && editor.activeMemberCount && !editor.endAppointments) {
-          throw new Error('该职务仍有人员任职，请确认是否同时结束任职')
+        if (editor.key && !editor.isActive && editor.openAppointmentCount && !editor.endAppointments) {
+          throw new Error('请明确选择同时结束现有任职记录')
         }
         data = { ...common, departmentId: editor.parent, grants: editor.grants,
           ...(editor.key && !editor.isActive && editor.endAppointments ? { endAppointments: true } : {}) }
@@ -183,6 +212,7 @@ Page({
       const path = endpoint + '/' + editor.kind + (editor.key ? '/' + encodeURIComponent(editor.key) : '')
       const result = await api<OrganizationCatalog>(path, { method: editor.key ? 'PATCH' : 'POST', data })
       if (!this.active) return
+      if (editor.endAppointments) this.holders[editor.key] = []
       this.install(result)
       feedback('队伍架构已保存')
     } catch (error) {

@@ -1,1 +1,10 @@
-{ "navigationBarTitleText": "旗迹 · 主页" }
+{
+  "navigationBarTitleText": "旗迹 · 主页",
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index",
+    "artwork-image": "/components/artwork-image/index",
+    "module-snowman": "/components/module-snowman/index"
+  }
+}

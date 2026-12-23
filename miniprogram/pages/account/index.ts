@@ -1,15 +1,19 @@
 import { logout, requireUser } from '../../lib/api'
 import { userLabel } from '../../lib/format'
-import { canReadMembers, canReadReports } from '../../lib/management-access'
+import { canReadMembers, canOpenDeveloperCenter, teamManagementLabel } from '../../lib/management-access'
 import type { User } from '../../lib/types'
-import { confirmAction, feedback, messageOf } from '../../lib/ui'
-import { applyNativeSkin, currentSkin, selectSkin, skinOptions } from '../../lib/skin'
+import { confirmAction, messageOf, type Tap } from '../../lib/ui'
+import { currentSkin, currentMode, modeOptions, skinOptions, selectSkin, selectMode } from '../../lib/skin'
 
 Page({
-  data: { busy: false, loading: true, error: '', user: null as User | null, identity: '', canReadTeam: false, canReadScores: false, canManageRoster: false, skin: currentSkin(), skinOptions },
+  data: {
+    busy: false, loading: true, error: '', user: null as User | null, identity: '',
+    canReadTeam: false, canManageRoster: false, teamManagement: '', developerCenter: false,
+    skin: currentSkin(), skinOptions, modeOptions, mode: currentMode(),
+  },
 
   onShow() {
-    this.setData({ skin: currentSkin() })
+    this.setData({ skin: currentSkin(), mode: currentMode() })
     return this.load()
   },
   async onPullDownRefresh() { try { await this.load() } finally { wx.stopPullDownRefresh() } },
@@ -20,7 +24,8 @@ Page({
     try {
       const user = await requireUser()
       if (user) this.setData({
-        user, identity: userLabel(user), canReadScores: canReadReports(user), canManageRoster: canReadMembers(user),
+        user, identity: userLabel(user), canManageRoster: canReadMembers(user),
+        developerCenter: canOpenDeveloperCenter(user), teamManagement: teamManagementLabel(user),
         canReadTeam: user.role === 'observer' || user.capabilities.some(code => /^organization\.structure\.(?:read|manage)$/.test(code)),
       })
     } catch (error) {
@@ -31,14 +36,10 @@ Page({
   },
 
   chooseSkin(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    try {
-      if (selectSkin(event.detail.value)) {
-        this.setData({ skin: currentSkin() })
-        applyNativeSkin()
-      }
-    } catch {
-      feedback('皮肤保存失败，请重试')
-    }
+    if (selectSkin(event.detail.value)) this.setData({ skin: currentSkin() })
+  },
+  chooseMode(event: Tap) {
+    if (selectMode(event.currentTarget.dataset.mode)) this.setData({ mode: currentMode() })
   },
 
   async signOut() {

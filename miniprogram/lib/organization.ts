@@ -28,6 +28,7 @@ export interface Position {
   isActive?: boolean
   grants?: PositionGrant[]
   activeMemberCount?: number
+  openAppointmentCount?: number
 }
 export interface CapabilityOption {
   code: string

@@ -21,7 +21,7 @@
     <text class="label">兼任职务</text>
     <checkbox-group bindchange="changePositions">
       <label wx:for="{{visiblePositions}}" wx:key="code" class="row option-row">
-        <checkbox value="{{item.code}}" checked="{{item.checked}}" disabled="{{officeDisabled || item.disabled}}" />
+        <checkbox color="var(--flag-accent)" value="{{item.code}}" checked="{{item.checked}}" disabled="{{officeDisabled || item.disabled}}" />
         <view class="grow"><text class="wrap">{{item.name}}</text><text wx:if="{{item.department}}" class="meta wrap">{{item.department}}</text></view>
       </label>
     </checkbox-group>
@@ -32,12 +32,8 @@
 <view class="page">
   <page-state wx:if="{{loading || error}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
   <block wx:elif="{{ready}}">
-    <view wx:if="{{creating}}" class="page-heading">
-      <text class="title">新增队员</text>
-      <text class="meta">队员使用初始密码登录后，需要设置自己的密码。</text>
-    </view>
-    <view wx:else class="page-heading">
-      <view class="row between"><text class="title wrap grow">{{member.displayName}}</text><text class="pill {{state.tone}}">{{state.label}}</text></view>
+    <view wx:if="{{!creating}}" class="card field">
+      <view class="row between"><text class="heading wrap grow">{{member.displayName}}</text><text class="pill {{state.tone}}">{{state.label}}</text></view>
       <text class="meta wrap">{{member.username}} · {{identity}}{{member.orgUnit ? ' · ' + member.orgUnit : ''}}</text>
       <text wx:if="{{archiveDate}}" class="meta">归档时间 · {{archiveDate}}</text>
     </view>
@@ -49,7 +45,6 @@
 
     <block wx:if="{{tab === 'profile'}}">
       <view class="stack">
-        <view wx:if="{{member.departureId}}" class="notice info">档案已归档。可在「归属与退队」中办理重新启用。</view>
         <view wx:if="{{creating}}" class="card">
           <text class="heading section-top">登录凭据</text>
           <view class="field">
@@ -59,6 +54,7 @@
           <view class="field">
             <text class="label">初始密码</text>
             <input class="control" password="{{true}}" maxlength="100" value="{{initialPassword}}" placeholder="至少八位" data-key="initialPassword" bindinput="changeCredential" disabled="{{saving}}" />
+            <text class="meta">首次登录时须修改密码。</text>
           </view>
         </view>
         <view wx:for="{{sections}}" wx:key="title" wx:for-item="group" class="card">
@@ -112,11 +108,11 @@
           </view>
           <view class="row between option-row">
             <text class="strong">永久账号</text>
-            <switch checked="{{account.accountPermanent}}" data-key="accountPermanent" bindchange="changeAccountFlag" disabled="{{saving || member.departureId || !canEditProfile || !fullAccountEditor}}" />
+            <switch color="var(--flag-accent)" checked="{{account.accountPermanent}}" data-key="accountPermanent" bindchange="changeAccountFlag" disabled="{{saving || member.departureId || !canEditProfile || !fullAccountEditor}}" />
           </view>
           <view wx:if="{{!creating && !member.departureId}}" class="row between option-row">
-            <view class="grow"><text class="strong">账号启用</text><text class="meta">停用账号可从队员名单中重新开启。</text></view>
-            <switch checked="{{account.isActive}}" data-key="isActive" bindchange="changeAccountFlag" disabled="{{saving || self || !canEditProfile || !fullAccountEditor}}" />
+            <view class="grow"><text class="strong">账号启用</text><text class="meta">停用后无法登录。</text></view>
+            <switch color="var(--flag-accent)" checked="{{account.isActive}}" data-key="isActive" bindchange="changeAccountFlag" disabled="{{saving || self || !canEditProfile || !fullAccountEditor}}" />
           </view>
           <view wx:if="{{!creating}}" class="field notes">
             <text class="label">管理备注</text>

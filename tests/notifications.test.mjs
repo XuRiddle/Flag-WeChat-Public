@@ -88,6 +88,7 @@ test('普通通知只向勾选的有效队员预览，编辑、手动撤销、�
     const preview = outbound.find(call => call.path === '/notifications/preview')
     assert.deepEqual(Array.from(preview.data.recipientIds), [memberId])
     assert.equal(preview.data.title, '队务通知')
+    assert.equal(preview.data.scheduledAt, undefined)
     page.confirmSend()
     await advance(2999)
     assert.equal(sendCalls().length, 0)
@@ -247,4 +248,116 @@ test('个人模板保存和删除仅调用模板接口', async () => {
   assert.ok(!page.data.templates.some(name => name.startsWith('个人 · ')))
   assert.ok(outbound.some(call => call.path.endsWith(personalId) && call.method === 'DELETE'))
   assert.ok(!outbound.some(call => call.path === '/notifications'))
+})
+
+const scheduledAt = '2030-01-01T16:10:00.000Z'
+function scheduleMail(page, date = '2030-01-02', time = '00:10') {
+  page.chooseSendMode(event({ mode: 'SCHEDULED' }))
+  page.setSchedule(event({ field: 'scheduleDate' }, date))
+  page.setSchedule(event({ field: 'scheduleTime' }, time))
+}
+
+test('定时预览按北京时间换算，修改时间撤销倒计时，弱网重试沿用相同提交编号', async () => {
+  let attempts = 0
+  const { page, start, advance, outbound, sendCalls } = fixture({ intercept(path, options) {
+    if (path === '/notifications/preview') return { scheduledAt: options.data.scheduledAt,
+      previewHash: 'c'.repeat(64), emailCount: 1, coolingUntil: null }
+    if (path === '/notifications' && attempts++ === 0) throw new ApiError('连接中断', 0)
+  } })
+  await start()
+  scheduleMail(page)
+  await noticePreview(page)
+  assert.equal(outbound.find(call => call.path === '/notifications/preview').data.scheduledAt, scheduledAt)
+  assert.equal(page.data.previewSchedule, '2030年1月2日 00:10')
+  page.confirmSend()
+  page.setSchedule(event({ field: 'scheduleTime' }, '00:11'))
+  await advance(3000)
+  assert.equal(sendCalls().length, 0)
+  assert.equal(page.data.preview, null)
+  await page.buildPreview()
+  page.confirmSend()
+  await advance(3000)
+  page.confirmSend()
+  await advance(3000)
+  assert.equal(sendCalls().length, 2)
+  assert.equal(sendCalls()[1].data.scheduledAt, '2030-01-01T16:11:00.000Z')
+  assert.equal(sendCalls()[0].data.requestId, sendCalls()[1].data.requestId)
+})
+
+test('拒绝无效、逾期、晚于截止时间或未获后端确认的定时预览', async () => {
+  const { page, start, advance, outbound, sendCalls } = fixture()
+  await start()
+  page.chooseTemplate(event({}, 1))
+  page.applyTemplate()
+  page.chooseMembers(event({ id: memberId }))
+  for (const date of ['2030-02-31', '1969-12-31']) {
+    scheduleMail(page, date)
+    await page.buildPreview()
+    assert.match(page.data.actionError, /晚于当前时间/)
+  }
+  scheduleMail(page)
+  page.setDue(event({ field: 'dueDate' }, '2030-01-02'))
+  page.setDue(event({ field: 'dueTime' }, '00:10'))
+  await page.buildPreview()
+  assert.match(page.data.actionError, /早于邮件截止时间/)
+  assert.ok(!outbound.some(call => call.path === '/notifications/preview'))
+  page.clearDue()
+  await page.buildPreview()
+  assert.match(page.data.actionError, /服务器未确认/)
+  assert.equal(page.data.preview, null)
+  page.confirmSend()
+  await advance(4000)
+  assert.equal(sendCalls().length, 0)
+})
+
+test('发送详情显示预约结果，取消后刷新状态，重试只对可重试的失败邮件开放', async () => {
+  const cancelled = '2030-01-01T16:00:00.000Z'
+  let cancelledAt = null
+  let status = 'QUEUED'
+  let attempts = 0
+  const { page, start, outbound } = fixture({ intercept(path) {
+    if (path.startsWith('/notifications?box=sent')) {
+      return { items: [{ id: sourceId, scheduledAt, cancelledAt }], hasMore: false }
+    }
+    if (path === '/notifications/' + sourceId) {
+      return { id: sourceId, scheduledAt, cancelledAt, canCancel: status === 'QUEUED',
+        recipients: [{ id: memberId, emailStatus: status, emailReason: cancelledAt ? 'SCHEDULE_CANCELLED' : null, attempts }] }
+    }
+    if (path.endsWith('/cancel')) {
+      status = 'SKIPPED'; cancelledAt = cancelled
+      return { message: '预约已取消' }
+    }
+    if (path.endsWith('/retry')) {
+      status = 'QUEUED'
+      return { message: '已重新排队' }
+    }
+  } })
+  const open = () => page.openSentMail(event({ id: sourceId }))
+  await start()
+  await page.toggleHistory()
+  await open()
+  assert.equal(page.data.sentDetail.scheduledLabel, '2030年1月2日 00:10')
+  assert.equal(page.data.sentDetail.canCancel, true)
+  await page.manageSentMail(event({ action: 'cancel' }))
+  assert.equal(page.data.records[0].cancelledAt, cancelled)
+  assert.equal(page.data.sentDetail.canCancel, false)
+  assert.equal(page.data.sentDetail.recipients[0].reason, '定时预约已取消')
+  await page.manageSentMail(event({ action: 'cancel' }))
+  assert.equal(outbound.filter(call => call.path.endsWith('/cancel') && call.method === 'POST').length, 1)
+
+  cancelledAt = null
+  status = 'UNKNOWN'
+  attempts = 1
+  page.closeSentMail()
+  await open()
+  assert.equal(page.data.sentDetail.canRetry, false)
+  await page.manageSentMail(event({ action: 'retry' }))
+  assert.ok(!outbound.some(call => call.path.endsWith('/retry')))
+  status = 'FAILED'
+  page.closeSentMail()
+  await open()
+  assert.equal(page.data.sentDetail.canRetry, true)
+  await page.manageSentMail(event({ action: 'retry' }))
+  assert.equal(outbound.filter(call => call.path.endsWith('/retry') && call.method === 'POST').length, 1)
+  assert.equal(page.data.sentDetail.canRetry, false)
 })

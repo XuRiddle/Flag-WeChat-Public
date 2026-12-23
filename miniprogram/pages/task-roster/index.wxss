@@ -1,0 +1,12 @@
+.with-footer { padding-bottom: calc(192rpx + env(safe-area-inset-bottom)); }
+.summary {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center;
+  padding: 18rpx 0; border-radius: 16rpx; background: var(--flag-subtle); font-size: 24rpx; color: var(--flag-muted);
+}
+.summary > view + view { border-left: 1rpx solid var(--flag-line); }
+.number { display: block; font-size: 36rpx; font-weight: 650; font-variant-numeric: tabular-nums; }
+.plus { color: var(--flag-ok-ink); }
+.minus, .limit { color: var(--flag-danger-ink); }
+.limit { display: block; margin-bottom: 10rpx; text-align: center; font-size: 25rpx; }
+.change-row { padding: 16rpx 0; border-top: 1rpx solid var(--flag-divider); }
+.reload { padding-bottom: 0; }

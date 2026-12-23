@@ -1,3 +1,7 @@
 {
-  "navigationBarTitleText": "开发者中心"
+  "navigationBarTitleText": "开发者中心",
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index"
+  }
 }

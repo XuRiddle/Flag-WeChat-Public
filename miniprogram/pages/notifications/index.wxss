@@ -1,4 +1,8 @@
 .mail-members { height: 440rpx; }
+.mail-tabs { margin-bottom: 0; }
+.mail-back, .mail-view-record { align-self: flex-start; padding-left: 0; }
+.mail-view-record { display: inline-flex; margin-top: 6rpx; }
+.mail-summary { flex-wrap: wrap; gap: 8rpx; margin-top: 14rpx; }
 button.mail-member {
   margin: 0;
   padding: 18rpx 0;
@@ -10,8 +14,28 @@ button.mail-member {
   font-size: 26rpx;
   line-height: 1.5;
 }
+.mail-member.selected { color: var(--flag-accent-ink); }
+.mail-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34rpx;
+  height: 34rpx;
+  border: 1rpx solid var(--flag-control-border);
+  border-radius: 50%;
+  font-size: 22rpx;
+}
+.mail-member.selected .mail-check { background: var(--flag-accent); border-color: var(--flag-accent); color: #fff; }
+.mail-member-actions, .mail-template-actions { flex-wrap: wrap; gap: 8rpx; }
+.mail-member-actions { margin: 10rpx 0 8rpx; }
+.mail-template-actions { margin-top: 14rpx; }
+.mail-attachment-head { margin-bottom: 8rpx; }
+.mail-attachment-head .label { margin-bottom: 0; }
 .mail-recipient-heading { margin-bottom: 12rpx; }
 .mail-photo { flex: none; width: 88rpx; height: 88rpx; border-radius: 10rpx; background: var(--flag-subtle); }
 .mail-attachments { margin-top: 14rpx; }
 .mail-photos { flex-wrap: wrap; margin-top: 14rpx; }
 .mail-body { white-space: pre-wrap; }
+.mail-history-actions { display: grid; gap: 12rpx; }
+.mail-cancel { background: var(--flag-danger-bg); color: var(--flag-danger-ink); }
+.mail-undo { text-align: center; }

@@ -10,7 +10,8 @@ function destinations(item: InboxItem, canOpenTeamScores: boolean) {
   const id = routeParam(item.entityId)
   const focus = id ? '&id=' + id : ''
   if (item.type === 'LEAVE') return '/pages/leave/index' + (id ? '?id=' + id : '')
-  if (item.type === 'ATTENDANCE') return canOpenTeamScores && item.link === '/scoring' ? '/pages/scoring/index' : '/pages/attendance/index'
+  if (item.type === 'SQUAD') return '/pages/team-management/index?tab=squads'
+  if (item.type === 'ATTENDANCE') return canOpenTeamScores && item.link === '/scoring' ? '/pages/scoring/index' : '/pages/scoring/index?tab=attendance'
   if (item.type === 'UNIFORM_REQUEST') return '/pages/asset-records/index?tab=borrow' + focus
   if (item.type === 'RETURN_REQUEST') return '/pages/asset-records/index?tab=return' + focus
   if (item.type === 'LOAN') return '/pages/asset-records/index?tab=loans' + focus

@@ -1,0 +1,134 @@
+<skin-shell>
+  <view class="page">
+    <text wx:if="{{semester}}" class="page-context wrap">{{semester}}</text>
+    <view wx:if="{{tabs.length > 1}}" class="segments">
+      <button wx:for="{{tabs}}" wx:key="id" class="segment {{tab === item.id ? 'active' : ''}}" data-id="{{item.id}}" bindtap="chooseTab" disabled="{{busy || editor}}">{{item.label}}</button>
+    </view>
+    <page-state loading="{{loading}}" error="{{error}}" bind:retry="load" />
+    <block wx:if="{{ready}}">
+      <view wx:if="{{actionError && !editor}}" class="notice error field" aria-live="polite">{{actionError}}</view>
+      <view wx:if="{{registrations.canJoin}}" class="card field">
+        <text class="heading section-top">我的分队</text>
+        <block wx:if="{{registrations.myMembership}}">
+          <text class="strong wrap">{{registrations.myMembership.name}}</text>
+          <text class="meta wrap">{{registrations.myMembership.traineeSquadronName}}</text>
+          <view wx:if="{{registrations.myMembership.captains.length}}" class="meta">
+            分队长
+            <text wx:for="{{registrations.myMembership.captains}}" wx:key="id" class="member-name">{{item.displayName}}</text>
+          </view>
+          <view wx:if="{{canEditSquadMembership}}" class="buttons">
+            <button wx:if="{{registrations.myMembership.pendingExitRequestId}}" class="btn" disabled="{{busy}}" data-action="cancel-exit" data-id="{{registrations.myMembership.pendingExitRequestId}}" bindtap="changeMembership">撤回退队申请</button>
+            <button wx:else class="btn" disabled="{{busy}}" data-action="exit" bindtap="changeMembership">申请退队</button>
+          </view>
+        </block>
+        <block wx:else>
+          <text class="meta">当前未加入分队</text>
+          <view wx:for="{{registrations.availableSquads}}" wx:key="id" class="row divided">
+            <view class="grow"><text class="strong wrap">{{item.name}}</text><text class="meta wrap">{{item.traineeSquadronName}}</text></view>
+            <text wx:if="{{item.hasPendingApplication}}" class="pill">已申请</text>
+            <button wx:elif="{{canEditSquadMembership}}" class="btn btn-compact" data-id="{{item.id}}" data-action="apply" disabled="{{busy}}" bindtap="changeMembership">申请加入</button>
+          </view>
+        </block>
+        <block wx:for="{{registrations.myApplications}}" wx:key="id">
+          <view wx:if="{{item.status === 'PENDING'}}" class="row divided">
+            <text class="grow wrap">{{item.squadName}} · 待处理</text>
+            <button wx:if="{{canEditSquadMembership}}" class="btn btn-compact" data-id="{{item.id}}" data-action="cancel-join" disabled="{{busy}}" bindtap="changeMembership">撤回申请</button>
+          </view>
+        </block>
+      </view>
+      <view wx:if="{{tab === 'squads' && reviewRows.length}}" class="card field">
+        <text class="heading section-top">待处理请求</text>
+        <view wx:for="{{reviewRows}}" wx:key="id" class="divided">
+          <text class="strong wrap">{{item.title}}</text>
+          <text wx:if="{{item.detail}}" class="meta wrap">{{item.detail}}</text>
+          <view wx:if="{{canEditSquadMembership}}" class="buttons">
+            <button class="btn" disabled="{{busy}}" data-id="{{item.id}}" data-kind="{{item.kind}}" data-decision="REJECT" bindtap="reviewMembership">拒绝</button>
+            <button class="btn btn-primary" disabled="{{busy || !item.canAccept}}" data-id="{{item.id}}" data-kind="{{item.kind}}" data-decision="ACCEPT" bindtap="reviewMembership">同意</button>
+          </view>
+        </view>
+      </view>
+      <view id="team-entry-editor" wx:if="{{editor}}" class="card field">
+        <view class="row between section-top">
+          <text class="heading grow">{{editor.id ? '编辑' : '新建'}}{{tab === 'squadrons' ? '中队' : tab === 'squads' ? '分队' : '备赛小组'}}</text>
+          <button class="link-btn btn-compact" bindtap="closeEditor" disabled="{{busy}}">关闭</button>
+        </view>
+        <view class="field">
+          <text class="label">{{tab === 'squadrons' && !editor.id ? '名称（选填）' : '名称'}}</text>
+          <input class="control" value="{{editor.name}}" maxlength="{{tab === 'squadrons' ? 80 : 100}}" data-key="name" bindinput="editField" disabled="{{busy}}" />
+        </view>
+        <block wx:if="{{tab === 'squadrons' && !editor.id}}">
+          <view class="field"><text class="label">中队编号</text><input class="control" value="{{editor.code}}" maxlength="20" data-key="code" bindinput="editField" disabled="{{busy}}" /></view>
+          <view class="field"><text class="label">入队年份</text><input class="control" type="number" value="{{editor.entryYear}}" maxlength="4" data-key="entryYear" bindinput="editField" disabled="{{busy}}" /></view>
+        </block>
+        <view wx:if="{{tab !== 'squads'}}" class="field">
+          <text class="label">说明（选填）</text>
+          <textarea class="control textarea" value="{{editor.notes}}" maxlength="{{tab === 'squadrons' ? 500 : 300}}" data-key="notes" bindinput="editField" disabled="{{busy}}" />
+        </view>
+        <view wx:if="{{tab === 'squads' && !editor.id}}" class="field">
+          <text class="label">预备役所属中队</text>
+          <picker range="{{squadronOptions}}" range-key="name" value="{{editor.squadronIndex}}" bindchange="chooseSquadron" disabled="{{busy || !squadronOptions.length}}">
+            <view class="control picker-value"><text class="grow wrap">{{squadronOptions[editor.squadronIndex].name || '没有可选中队'}}</text><text class="chevron">›</text></view>
+          </picker>
+        </view>
+        <view wx:if="{{editor.choosePeople}}" class="field">
+          <text class="label">{{editor.peopleLabel}} · 已选 {{editor.memberIds.length}} 人</text>
+          <input class="control" value="{{peopleSearch}}" placeholder="搜索姓名、账号或组别" bindinput="editPeopleSearch" confirm-type="search" disabled="{{busy}}" />
+          <scroll-view wx:if="{{visiblePeople.length}}" scroll-y class="people-picker">
+            <checkbox-group bindchange="selectPeople">
+              <label wx:for="{{visiblePeople}}" wx:key="id" class="row divided">
+                <checkbox value="{{item.id}}" checked="{{item.checked}}" disabled="{{busy || item.ineligible && !item.checked}}" color="var(--flag-accent)" />
+                <view class="grow"><text class="wrap">{{item.displayName}}</text><text class="meta wrap">{{item.description}}</text></view>
+              </label>
+            </checkbox-group>
+          </scroll-view>
+          <text wx:else class="meta">没有匹配的{{editor.peopleLabel}}</text>
+        </view>
+        <view wx:if="{{actionError}}" class="notice error field" aria-live="polite">{{actionError}}</view>
+        <button class="btn btn-primary btn-full" disabled="{{busy}}" loading="{{busy}}" bindtap="save">保存</button>
+      </view>
+      <block wx:if="{{tab !== 'squads' || rows.length || canCreate}}">
+        <view wx:if="{{tab === 'training-groups'}}" class="card field group-summary">
+          <view><text class="strong">{{rows.length}}</text><text class="meta">全部小组</text></view>
+          <view><text class="strong">{{activeCount}}</text><text class="meta">使用中</text></view>
+          <view><text class="strong">{{archivedCount}}</text><text class="meta">已归档</text></view>
+          <view><text class="strong">{{groupMembers}}</text><text class="meta">在组队员</text></view>
+        </view>
+        <view class="row between section-top">
+          <text class="heading grow">{{tab === 'squadrons' ? '中队' : tab === 'squads' ? '分队' : '备赛小组'}}</text>
+          <button wx:if="{{canCreate}}" class="btn btn-primary btn-compact" bindtap="openEditor" disabled="{{busy || editor}}">新建{{tab === 'squadrons' ? '中队' : tab === 'squads' ? '分队' : '小组'}}</button>
+        </view>
+        <view class="row field">
+          <input class="control grow" aria-label="搜索队伍" value="{{search}}" placeholder="搜索名称或成员" bindinput="editSearch" confirm-type="search" />
+          <picker class="team-status-picker" range="{{states}}" range-key="label" value="{{stateIndex}}" bindchange="chooseState">
+            <view class="control picker-value"><text>{{states[stateIndex].label}}</text><text class="chevron">›</text></view>
+          </picker>
+        </view>
+        <view wx:if="{{!visible.length}}" class="card empty">暂无符合条件的记录</view>
+        <view wx:else class="card">
+          <view wx:for="{{visible}}" wx:key="id" class="divided team-entry">
+            <view class="row between">
+              <view class="grow"><text class="strong wrap">{{item.name}}</text><text class="meta wrap">{{item.detail}}{{item.detail ? ' · ' : ''}}{{item.memberCount}} 人</text></view>
+              <text class="pill {{item.status === 'ACTIVE' ? 'ok' : ''}}">{{item.statusLabel}}</text>
+            </view>
+            <text wx:if="{{item.notes}}" class="detail wrap">{{item.notes}}</text>
+            <view wx:if="{{item.captains.length}}" class="meta">
+              分队长
+              <text wx:for="{{item.captains}}" wx:for-item="captain" wx:key="id" class="member-name">{{captain.displayName}}</text>
+            </view>
+            <view wx:if="{{expandedId === item.id}}" class="detail">
+              <text wx:for="{{item.members}}" wx:for-item="member" wx:key="id" class="member-name">{{member.displayName}}</text>
+            </view>
+            <view wx:if="{{item.members.length || item.canEdit || item.canArchive || canPublish && item.status === 'ACTIVE' && item.memberCount}}" class="team-actions">
+              <button wx:if="{{item.members.length}}" class="link-btn btn-compact" data-id="{{item.id}}" bindtap="expand" aria-expanded="{{expandedId === item.id}}">{{expandedId === item.id ? '收起成员' : '查看成员'}}</button>
+              <button wx:if="{{item.canEdit}}" class="link-btn btn-compact" data-id="{{item.id}}" bindtap="openEditor" disabled="{{busy || editor}}">编辑</button>
+              <button wx:if="{{item.canArchive}}" class="link-btn btn-compact" data-id="{{item.id}}" data-action="status" bindtap="changeStatus" disabled="{{busy || editor}}">{{item.status === 'ACTIVE' ? '归档' : '恢复'}}</button>
+              <button wx:if="{{groupWritable && item.status === 'ARCHIVED'}}" class="link-btn btn-compact" data-id="{{item.id}}" data-action="seal" bindtap="changeStatus" disabled="{{busy || editor}}">封存</button>
+              <button wx:if="{{groupWritable && item.status === 'ARCHIVED'}}" class="link-btn btn-compact destructive" data-id="{{item.id}}" data-action="remove" bindtap="changeStatus" disabled="{{busy || editor}}">删除</button>
+              <navigator wx:if="{{canPublish && item.status === 'ACTIVE' && item.memberCount}}" class="btn btn-compact publish-group" url="/pages/publish/index?kind=TRAINING&groupId={{item.id}}">发布特殊训练</navigator>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+  </view>
+</skin-shell>

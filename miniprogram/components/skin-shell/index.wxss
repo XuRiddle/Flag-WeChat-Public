@@ -1,7 +1,10 @@
 :host { display: block; }
-.skin-surface { min-height: 100vh; background: var(--flag-bg); color: var(--flag-ink); }
+.skin-surface { position: relative; min-height: 100vh; background: var(--flag-bg); color: var(--flag-ink); }
+.skin-navigation { position: sticky; top: 0; z-index: 5; box-sizing: border-box; background: var(--flag-bg); }
+.skin-navigation-title { display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; }
+.tab-page { box-sizing: border-box; padding-bottom: calc(max(104rpx, 52px) + env(safe-area-inset-bottom)); }
 .holiday-trim { box-sizing: border-box; width: 100%; pointer-events: none; }
-.holiday-header { margin-top: 2rpx; }
+.holiday-header { box-sizing: content-box; padding-top: 2rpx; }
 .holiday-footer { padding: 0 18rpx 8rpx; }
 .holiday-trim.holiday-lit { filter: drop-shadow(0 4rpx 7rpx #d8a65780); }
 .holiday-overlay { opacity: .78; }

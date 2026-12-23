@@ -6,12 +6,14 @@ import ts from 'typescript'
 function compile(file) {
   const input = readFileSync(new URL('../miniprogram/' + file, import.meta.url), 'utf8')
   const { outputText } = ts.transpileModule(input, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } })
-  return new Function('exports', 'require', 'Page', outputText)
+  return new Function('exports', 'require', 'Page', 'wx', outputText)
 }
 
-const format = {}, schedule = {}
+const format = {}, schedule = {}, publication = {}, sessionEditor = {}
 compile('lib/format.ts')(format)
 compile('lib/schedule.ts')(schedule, () => format)
+compile('lib/publication.ts')(publication, key => key === './format' ? format : schedule)
+compile('lib/session-editor.ts')(sessionEditor, () => publication)
 const sessionPage = compile('pages/session/index.ts')
 class ApiError extends Error { status = 409 }
 const tap = dataset => ({ currentTarget: { dataset } })
@@ -32,6 +34,7 @@ async function setup({ session = {}, canWrite = true, capabilities, readOnlyMemb
   const libraries = {
     '../../lib/format': format,
     '../../lib/schedule': schedule,
+    '../../lib/session-editor': sessionEditor,
     '../../lib/ui': { messageOf: error => error.message, feedback() {}, routeParam: id => id },
     '../../lib/api': {
       ApiError,
@@ -56,7 +59,8 @@ async function setup({ session = {}, canWrite = true, capabilities, readOnlyMemb
     },
   }
   let page
-  sessionPage({}, key => libraries[key], options => { page = options })
+  const visits = []
+  sessionPage({}, key => libraries[key], options => { page = options }, { navigateTo: options => visits.push(options) })
   page.setData = patch => {
     for (const [key, item] of Object.entries(patch)) {
       const fields = key.split('.')
@@ -76,8 +80,80 @@ async function setup({ session = {}, canWrite = true, capabilities, readOnlyMemb
   }
   const group = category => page.chooseCategory(tap({ category }))
   const confirmAndSave = () => { page.confirm(value(['checked'])); return page.saveRecords() }
-  return { page, state, select, group, confirmAndSave }
+  return { page, state, select, group, confirmAndSave, visits }
 }
+
+test('仅整场负责人能调整有效大、小任务，考勤草稿未保存时不能跳转', async () => {
+  const task = { sessionType: 'TASK', taskSize: 'LARGE', canManageEntireAudience: true, recordedCount: 3 }
+  for (const fields of [{}, { taskSize: 'SMALL', status: 'PLANNED', semesterStatus: 'REVIEW' }]) {
+    const { page, select, visits } = await setup({ session: { ...task, ...fields } })
+    assert.equal(page.data.canAdjustRoster, true)
+    page.openRoster()
+    assert.equal(visits[0].url, '/pages/task-roster/index?id=session&kind=TASK')
+    select('甲', 'PRESENT')
+    assert.equal(page.data.draftCount, 1)
+    page.openRoster()
+    assert.equal(visits.length, 1)
+    assert.equal(page.data.draftCount, 1)
+  }
+  for (const fields of [{ status: 'CLOSED' }, { status: 'CANCELLED' }, { finalizedAt: '2026-12-22' },
+    { canManageEntireAudience: false }, { canManageEntireAudience: undefined }, { taskSize: null },
+    { sessionType: 'TRAINING' }, { semesterStatus: 'CLOSED' }]) {
+    const { page } = await setup({ session: { ...task, ...fields } })
+    assert.equal(page.data.canAdjustRoster, false)
+  }
+  for (const capabilities of [['attendance.records.manage.squad'], ['attendance.read.managed']]) {
+    assert.equal((await setup({ session: task, capabilities })).page.data.canAdjustRoster, false)
+  }
+})
+
+test('三类训练整场负责人可逐场调人，取消保留原筛选，保存后回到全部队员并刷新名单', async () => {
+  for (const trainingPeriod of ['WEEKDAY', 'WEEKEND', 'SPECIAL']) {
+    const { page, state, group, visits, select } = await setup({
+      session: { canManageEntireAudience: true, trainingPeriod, leaveCount: 1, recordedCount: 3 },
+    })
+    assert.equal(page.data.canAdjustRoster, true)
+    assert.ok(page.data.sessionForEdit)
+    group('reserve')
+    page.setSearch(value('甲'))
+    page.chooseFilter(tap({ filter: 'EXCEPTION' }))
+    page.openRoster()
+    assert.equal(visits[0].url, '/pages/task-roster/index?id=session&kind=TRAINING')
+    await page.onShow()
+    assert.equal(page.data.category, 'reserve')
+    assert.equal(page.data.search, '甲')
+    assert.equal(page.data.filter, 'EXCEPTION')
+    page.openRoster()
+    state.members.push({ id: '新', displayName: '新队员', memberType: 'formal' })
+    state.session.revision++
+    visits[1].events.saved()
+    await page.onShow()
+    assert.equal(page.data.category, 'all')
+    assert.equal(page.data.search, '')
+    assert.equal(page.data.filter, 'ALL')
+    assert.equal(page.data.visible.at(-1).displayName, '新队员')
+    assert.equal(page.data.revision, 2)
+    select('甲', 'PRESENT')
+    group('formal')
+    page.openRoster()
+    assert.equal(visits.length, 2)
+  }
+})
+
+test('训练人员调整受整场权限、学期及场次状态限制', async () => {
+  const session = { canManageEntireAudience: true, status: 'PLANNED', semesterStatus: 'REVIEW' }
+  assert.equal((await setup({ session })).page.data.canAdjustRoster, true)
+  for (const fields of [{ canManageEntireAudience: false }, { canManageEntireAudience: undefined },
+    { status: 'CLOSED' }, { status: 'CANCELLED' }, { semesterStatus: 'CLOSED' }, { finalizedAt: '2026-12-22' }]) {
+    const { page, visits } = await setup({ session: { ...session, ...fields } })
+    assert.equal(page.data.canAdjustRoster, false)
+    page.openRoster()
+    assert.equal(visits.length, 0)
+  }
+  for (const capabilities of [['attendance.records.manage.squad'], ['attendance.read.managed']]) {
+    assert.equal((await setup({ session, capabilities })).page.data.canAdjustRoster, false)
+  }
+})
 
 test('分队考勤只开放后台标为可编辑的记录，提交带场次版本', async () => {
   const capabilities = ['attendance.records.manage.squad']

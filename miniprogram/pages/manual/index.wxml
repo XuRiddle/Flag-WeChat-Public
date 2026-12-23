@@ -1,0 +1,76 @@
+<template name="guide-body">
+  <view class="guide-path">
+    <block wx:for="{{guide.path}}" wx:key="*this">
+      <text wx:if="{{index}}" aria-hidden="true" class="muted">›</text>
+      <text class="wrap">{{item}}</text>
+    </block>
+  </view>
+  <text class="detail guide-detail">{{guide.detail}}</text>
+  <navigator wx:if="{{guide.url}}" class="guide-jump row between" url="{{guide.url}}">
+    <text class="grow wrap">前往{{guide.link || guide.path[guide.path.length - 1]}}</text>
+    <text class="chevron" aria-hidden="true">›</text>
+  </navigator>
+</template>
+<skin-shell>
+  <view class="page">
+    <page-state wx:if="{{loading || error}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
+    <view wx:elif="{{step}}" class="stack">
+      <view class="card tour">
+        <view class="row between">
+          <text class="strong accent grow wrap">{{step.moduleTitle}}</text>
+          <text class="muted small shrink-none">{{index + 1}} / {{count}}</text>
+        </view>
+        <view class="progress" aria-hidden="true"><view style="width: {{progress}}%" /></view>
+        <text class="title">{{step.title}}</text>
+        <template is="guide-body" data="{{guide: step}}" />
+        <text wx:if="{{step.url}}" class="meta">查看后返回此页，继续下一步。</text>
+      </view>
+      <view wx:if="{{actionError}}" class="notice error">
+        <text>{{actionError}}</text>
+        <button class="link-btn" bindtap="closeTutorial" disabled="{{busy}}">退出本次教程</button>
+      </view>
+      <view class="row">
+        <button class="link-btn quiet" bindtap="advance" data-index="{{index}}" data-action="skip"
+          disabled="{{busy}}" loading="{{busy === 'skip'}}">跳过教程</button>
+        <button class="btn btn-primary grow" bindtap="advance" data-index="{{index}}" data-action="next"
+          disabled="{{busy}}" loading="{{busy === 'complete'}}">{{index + 1 === count ? '完成教程' : '下一步'}}</button>
+      </view>
+    </view>
+    <view wx:else class="stack">
+      <view class="card introduction">
+        <view class="row">
+          <image src="/assets/flag-mark-red.png" mode="aspectFit" class="emblem" aria-hidden="true" />
+          <view class="grow">
+            <text class="title">旗迹用户手册</text>
+            <text class="meta">按当前岗位学习，或按需查找操作。</text>
+          </view>
+        </view>
+        <view class="row manual-actions">
+          <button class="btn btn-primary grow" bindtap="startTutorial" loading="{{busy === 'start'}}" disabled="{{busy}}">新手教程</button>
+          <button wx:if="{{manualWordEnabled}}" class="btn grow" bindtap="openWord" loading="{{busy === 'word'}}" disabled="{{busy}}">Word 版手册</button>
+        </view>
+        <text wx:if="{{manualWordEnabled}}" class="meta">Word 版按网站菜单编排，下方章节适用于小程序。</text>
+      </view>
+      <text wx:if="{{actionError}}" class="notice error">{{actionError}}</text>
+      <view>
+        <input class="control" placeholder="搜索操作，如调整人员、请假" maxlength="60" confirm-type="search"
+          aria-label="搜索全部章节" value="{{search}}" bindinput="searchGuide" />
+        <view class="segments chapters" aria-label="手册章节">
+          <button wx:for="{{chapters}}" wx:key="title" class="segment {{!search && index === chapter ? 'active' : ''}}"
+            bindtap="chooseChapter" data-index="{{index}}" aria-pressed="{{!search && index === chapter}}">{{item.title}}</button>
+        </view>
+      </view>
+      <view wx:if="{{articles.length}}" class="menu-list">
+        <view wx:for="{{articles}}" wx:key="id" class="article">
+          <button class="menu-row guide-toggle" bindtap="toggleArticle" data-id="{{item.id}}" aria-expanded="{{expanded === item.id}}">
+            <text class="grow wrap">{{item.title}}</text>
+            <text class="chevron {{expanded === item.id ? 'expanded' : ''}}" aria-hidden="true">›</text>
+          </button>
+          <view wx:if="{{expanded === item.id}}" class="guide-body"><template is="guide-body" data="{{guide: item}}" /></view>
+        </view>
+      </view>
+      <view wx:else class="card empty">没有匹配的操作，换个关键词或点选章节。</view>
+      <text class="small muted wrap">可办理的事项取决于账号权限、学期和业务状态。</text>
+    </view>
+  </view>
+</skin-shell>

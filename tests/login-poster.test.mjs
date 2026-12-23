@@ -48,8 +48,9 @@ async function loginPage({ signedIn = false, appearance = publicAppearance } = {
       login: async (...values) => { credentials.push(values) },
     },
     'login-appearance': await loadLibrary('login-appearance'),
-    skin: { currentSkin: () => 'crimson-documentary' },
-    ui: { messageOf: error => error.message },
+    skin: { currentSkin: () => 'crimson-documentary', currentMode: () => 'light', isDark: () => false,
+      modeOptions: [], subscribeSkin: () => () => {} },
+    ui: { ...await loadLibrary('ui', {}, { wx }), messageOf: error => error.message },
   }, {
     wx,
     setTimeout: callback => {

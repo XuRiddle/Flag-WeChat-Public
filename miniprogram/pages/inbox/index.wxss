@@ -1,4 +1,5 @@
 .message { padding-bottom: 10rpx; }
+.inbox-filter .segments { margin-bottom: 0; }
+.inbox-status { min-height: 58rpx; padding: 2rpx 4rpx 0; }
+.message-actions { margin-top: 14rpx; border-top: 1rpx solid var(--flag-divider); min-height: 72rpx; }
 .message-link { min-width: 0; padding-left: 0; justify-content: flex-start; text-align: left; }
-.message .notice { margin-top: 10rpx; }
-.section-mail { margin-bottom: 20rpx; }

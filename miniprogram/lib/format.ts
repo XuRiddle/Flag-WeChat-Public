@@ -49,12 +49,16 @@ export function trainingLabel(sessionType?: string, period?: string, taskSize?: 
 export function trainingCard(item: Training) {
   const start = item.scheduledTime ?? shanghaiTime(item.scheduledAt)
   const end = shanghaiTime(item.endsAt)
+  const category = item.targetMemberCategory === 'RESERVE' ? '预备役' : item.targetMemberCategory === 'FORMAL' ? '正式役' : ''
+  const target = item.targetGroupName || item.targetSquadronName
   return {
     ...item,
     dayLabel: dateLabel(item.sessionDate),
     timeLabel: start ? start + (end ? '–' + end : '') : '时间待定',
     kindLabel: trainingLabel(item.sessionType, item.trainingPeriod, item.taskSize),
-    audience: item.targetGroupName || item.targetSquadronName || '全队',
+    audience: [target, category].filter(Boolean).join(' · ') || '全队',
+    automaticCloseLabel: dateTimeLabel(item.automaticCloseAt),
+    automaticSealLabel: dateTimeLabel(item.automaticSealAt),
   }
 }
 

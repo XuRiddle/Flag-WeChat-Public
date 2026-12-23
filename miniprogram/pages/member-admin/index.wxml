@@ -1,11 +1,10 @@
 <skin-shell>
 <view class="page">
-  <view class="page-heading row between">
-    <text class="title grow">队员管理</text>
-    <navigator wx:if="{{allowed && canCreate}}" class="btn btn-compact" url="/pages/member-edit/index?create=1">新增队员</navigator>
-  </view>
-  <view wx:if="{{allowed}}" class="card filters">
-    <input class="control" maxlength="60" value="{{search}}" placeholder="搜索姓名、账号、学号或组别" bindinput="search" confirm-type="search" />
+  <view wx:if="{{allowed}}" class="filters">
+    <view class="row">
+      <input class="control grow" aria-label="搜索队员" maxlength="60" value="{{search}}" placeholder="姓名、账号、学号或组别" bindinput="search" confirm-type="search" />
+      <navigator wx:if="{{canCreate}}" class="btn btn-compact" url="/pages/member-edit/index?create=1">新增队员</navigator>
+    </view>
     <view class="segments">
       <button wx:for="{{statuses}}" wx:key="value" class="segment {{status === item.value ? 'active' : ''}}" data-value="{{item.value}}" bindtap="chooseStatus">{{item.label}}</button>
     </view>
@@ -16,14 +15,14 @@
       </picker>
     </view>
   </view>
-  <view class="section">
+  <view class="member-results">
     <page-state wx:if="{{loading || error}}" loading="{{loading}}" error="{{error}}" bind:retry="load" />
     <view wx:elif="{{!rows.length}}" class="card empty">暂无符合筛选条件的队员</view>
-    <view wx:else class="card">
-      <navigator wx:for="{{rows}}" wx:key="id" class="row between tappable divided member-link" url="/pages/member-edit/index?id={{item.id}}">
+    <view wx:else class="menu-list">
+      <navigator wx:for="{{rows}}" wx:key="id" class="menu-row tappable" url="/pages/member-edit/index?id={{item.id}}">
         <view class="grow">
           <text class="strong wrap">{{item.displayName}}</text>
-          <text class="meta wrap">{{item.username}} · {{item.identity}}{{item.orgUnit ? ' · ' + item.orgUnit : ''}}</text>
+          <text class="meta wrap">{{item.username}} · {{item.identity}}{{item.orgUnit && item.orgUnit !== item.identity ? ' · ' + item.orgUnit : ''}}</text>
         </view>
         <text class="pill {{item.tone}}">{{item.label}}</text>
         <text class="chevron">›</text>

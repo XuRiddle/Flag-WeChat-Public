@@ -4,6 +4,15 @@ export type Tap = WechatMiniprogram.BaseEvent
 export type Input = WechatMiniprogram.CustomEvent<{ value: string }>
 export type NumberPicker = WechatMiniprogram.CustomEvent<{ value: number | string }>
 
+export function navigationFrame() {
+  const capsule = wx.getMenuButtonBoundingClientRect()
+  if (capsule && capsule.top > 0 && capsule.height > 0) {
+    return { navTop: capsule.top, navBarHeight: capsule.height, navHeight: capsule.bottom + 8 }
+  }
+  const top = (wx.getSystemInfoSync().statusBarHeight || 0) + 6
+  return { navTop: top, navBarHeight: 36, navHeight: top + 44 }
+}
+
 export function messageOf(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请稍后重试'
 }

@@ -6,7 +6,10 @@ const LOGIN = '/pages/login/index'
 const PASSWORD = '/pages/password/index'
 export const HOME = '/pages/index/index'
 
-let token = String(wx.getStorageSync(TOKEN_KEY) || '')
+function storedToken() {
+  try { return String(wx.getStorageSync(TOKEN_KEY) || '') } catch { return '' }
+}
+let token = storedToken()
 let sessionCheck: Promise<User> | null = null
 let redirectTarget = ''
 let loginNotice = ''
@@ -22,8 +25,12 @@ export class ApiError extends Error {
 function setToken(next: string) {
   token = next
   sessionCheck = null
-  if (next) wx.setStorageSync(TOKEN_KEY, next)
-  else wx.removeStorageSync(TOKEN_KEY)
+  try {
+    if (next) wx.setStorageSync(TOKEN_KEY, next)
+    else wx.removeStorageSync(TOKEN_KEY)
+  } catch {
+    // Continue using the current in-memory session when local storage is unavailable.
+  }
 }
 
 function resetTo(url: string) {
@@ -135,7 +142,7 @@ export async function downloadApiFile(path: string, timeout = 12000): Promise<st
 
 function readSession() {
   if (!sessionCheck) {
-    const pending = api<{ user: User }>('/auth/me').then(result => result.user)
+    const pending = api<{ user: User }>('/auth/me').then(({ user }) => user)
     sessionCheck = pending
     const clear = () => { if (sessionCheck === pending) sessionCheck = null }
     pending.then(clear, clear)

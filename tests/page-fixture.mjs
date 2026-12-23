@@ -17,6 +17,15 @@ export async function loadLibrary(name, modules = {}, globals = {}) {
   return exports
 }
 
+export async function loadComponent(name, modules, globals = {}) {
+  let component
+  runInNewContext(await compiled('components/' + name + '/index.ts'), {
+    exports: {}, ...globals, Component: definition => { component = definition },
+    require: path => modules[path.split('/').pop()],
+  })
+  return component
+}
+
 export async function loadPage(name, modules, globals = {}) {
   let page
   runInNewContext(await compiled('pages/' + name + '/index.ts'), {

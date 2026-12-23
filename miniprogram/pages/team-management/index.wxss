@@ -1,0 +1,14 @@
+.people-picker { height: 440rpx; margin-top: 12rpx; }
+.people-picker label { min-height: 88rpx; }
+.group-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center; padding-inline: 10rpx; }
+.group-summary > view + view { border-left: 1rpx solid var(--flag-divider); }
+.group-summary .strong { font-size: 34rpx; }
+.group-summary .meta { margin-top: 0; }
+.member-name { display: inline-block; margin-right: 16rpx; overflow-wrap: anywhere; }
+.team-status-picker { flex-shrink: 0; }
+.team-status-picker .picker-value { justify-content: center; padding-inline: 16rpx; font-size: 26rpx; }
+.team-entry { padding-block: 22rpx; }
+.team-actions { display: flex; flex-wrap: wrap; gap: 4rpx; align-items: center; margin: 10rpx -10rpx 0; }
+.team-actions .btn-compact { padding-inline: 14rpx; }
+.publish-group { margin-left: auto; }
+.destructive { color: var(--flag-danger-ink); }

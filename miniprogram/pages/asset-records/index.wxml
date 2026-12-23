@@ -1,6 +1,5 @@
 <skin-shell>
 <view class="page">
-  <view class="page-heading"><text class="title">借还记录</text></view>
   <view wx:if="{{ready}}" class="segments">
     <button class="segment {{!focus && tab === 'borrow' ? 'active' : ''}}" data-tab="borrow" bindtap="chooseTab">借用申请</button>
     <button class="segment {{!focus && tab === 'loans' ? 'active' : ''}}" data-tab="loans" bindtap="chooseTab">借用单</button>
@@ -18,9 +17,12 @@
       </view>
       <text class="meta">{{item.statusDate}}{{item.own ? '' : ' · ' + item.person}}</text>
       <text wx:if="{{item.dates}}" class="meta">{{item.dates}}</text>
-      <text wx:for="{{item.items}}" wx:for-item="entry" wx:key="variantId" class="detail stock-line">
-        {{entry.categoryName || entry.name}} · {{entry.label}} × {{entry.quantity}}{{item.kind === 'loans' && entry.returnedQuantity ? ' · 已还 ' + entry.returnedQuantity : ''}}
-      </text>
+      <view wx:if="{{item.items.length}}" class="stock-lines">
+        <view wx:for="{{item.items}}" wx:for-item="entry" wx:key="variantId" class="row stock-line">
+          <text class="grow wrap">{{entry.categoryName || entry.name}} · {{entry.label}}</text>
+          <text class="shrink-none strong">× {{entry.quantity}}{{item.kind === 'loans' && entry.returnedQuantity ? ' · 已还 ' + entry.returnedQuantity : ''}}</text>
+        </view>
+      </view>
       <text wx:if="{{item.note}}" class="meta wrap">备注 · {{item.note}}</text>
       <text wx:if="{{item.reviewNote}}" class="meta wrap">审批说明 · {{item.reviewNote}}</text>
       <text wx:if="{{item.blocked}}" class="meta accent">当前借用范围已变更，请核对原申请</text>

@@ -1,12 +1,12 @@
 <page-meta page-style="{{loginReady && posterActive ? 'overflow: hidden;' : ''}}">
-  <navigation-bar front-color="{{loginReady && posterExpanded ? '#ffffff' : '#000000'}}" />
+  <navigation-bar front-color="{{dark || (loginReady && posterExpanded) ? '#ffffff' : '#000000'}}" />
 </page-meta>
 <skin-shell wx:if="{{loginReady}}" hide-holiday-header="{{true}}" hide-motion-overlays="{{posterActive && !posterMotionEnabled}}">
 <view class="login-navigation" style="height:{{navHeight}}px" aria-hidden="{{posterActive}}">
   <view class="login-navigation-row" style="top:{{navTop}}px; height:{{navBarHeight}}px">
     <view class="login-home-slot">
       <button class="login-home" bindtap="openPoster" disabled="{{saving || posterActive}}" aria-label="主页，展开登录海报">
-        <view class="login-home-icon"><image src="/assets/tab-home.png" mode="aspectFit" aria-hidden="true" /></view>
+        <view class="login-home-icon {{dark ? 'login-home-dark' : ''}}"><image src="/assets/tab-home.png" mode="aspectFit" aria-hidden="true" /></view>
       </button>
     </view>
     <text class="login-navigation-title">登录旗迹</text>
@@ -52,24 +52,26 @@
   </view>
 
   <form class="login-form" bindsubmit="submit" aria-hidden="{{posterActive}}">
-    <view class="page-heading">
-      <text class="title">队员登录</text>
-      <text class="meta">使用现有队员账号登录。</text>
-    </view>
-    <view class="field">
-      <label class="label" for="username">账号</label>
-      <input id="username" class="control" placeholder="请输入队员账号" maxlength="50" value="{{username}}" bindinput="usernameInput" confirm-type="next" disabled="{{saving || posterActive}}" />
-    </view>
-    <view class="field">
-      <label class="label" for="password">密码</label>
-      <input id="password" class="control" password placeholder="请输入密码" maxlength="100" value="{{password}}" bindinput="passwordInput" confirm-type="go" bindconfirm="submit" disabled="{{saving || posterActive}}" />
+    <view class="menu-list login-fields">
+      <view class="row login-field">
+        <label for="username">账号</label>
+        <input id="username" class="grow" placeholder="请输入队员账号" maxlength="50" value="{{username}}" bindinput="usernameInput" confirm-type="next" disabled="{{saving || posterActive}}" />
+      </view>
+      <view class="row login-field">
+        <label for="password">密码</label>
+        <input id="password" class="grow" password placeholder="请输入密码" maxlength="100" value="{{password}}" bindinput="passwordInput" confirm-type="go" bindconfirm="submit" disabled="{{saving || posterActive}}" />
+      </view>
     </view>
     <view wx:if="{{error}}" class="notice error login-error" aria-live="polite">{{error}}</view>
     <button class="btn btn-primary btn-full" form-type="submit" loading="{{saving}}" disabled="{{saving || posterActive}}">进入旗迹</button>
     <view class="row between login-links">
       <navigator class="link-btn" url="/pages/registration/index">新队员申请注册</navigator>
-      <navigator class="link-btn" url="/pages/registration/index?mode=query">查询／修改申请</navigator>
+      <navigator class="link-btn" url="/pages/registration/index?mode=query">查询或修改申请</navigator>
     </view>
   </form>
+  <view class="segments mode-options login-modes" aria-label="日夜模式" aria-hidden="{{posterActive}}">
+    <button wx:for="{{modeOptions}}" wx:key="value" class="segment {{mode === item.value ? 'active' : ''}}"
+      disabled="{{saving || posterActive}}" data-mode="{{item.value}}" bindtap="chooseMode" aria-pressed="{{mode === item.value}}">{{item.label}}</button>
+  </view>
 </view>
 </skin-shell>

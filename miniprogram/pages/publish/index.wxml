@@ -4,18 +4,24 @@
   <view wx:elif="{{published}}" class="card stack published-card">
     <text class="heading">发布完成</text>
     <text class="detail">{{published.message}}</text>
-    <navigator wx:if="{{published.id}}" class="btn btn-primary btn-full"
-      url="/pages/session/index?id={{published.id}}&view=managed">查看场次考勤</navigator>
+    <block wx:if="{{published.id}}">
+      <navigator class="btn btn-primary btn-full" url="/pages/task-roster/index?id={{published.id}}&kind={{kind}}">调整人员</navigator>
+      <navigator class="btn btn-full" url="/pages/session/index?id={{published.id}}&view=managed">查看本场考勤</navigator>
+    </block>
+    <block wx:elif="{{batch}}">
+      <text wx:if="{{published.count > 1}}" class="small muted">请按日期和集合时间选择具体训练。调整只对所选场次生效。</text>
+      <navigator class="btn btn-primary btn-full"
+        url="/pages/attendance-manage/index?kind=TRAINING&from={{form.startDate}}&to={{form.endDate}}">
+        {{published.count > 1 ? '查看考勤与逐场调整人员' : '查看训练考勤'}}
+      </navigator>
+    </block>
     <view class="row">
       <button class="btn grow" bindtap="startAgain">继续新建</button>
       <button class="btn grow" bindtap="backToCalendar">返回</button>
     </view>
   </view>
   <block wx:else>
-    <view class="page-heading">
-      <text class="title">{{kind === 'TRAINING' ? '新建训练' : '新建任务'}}</text>
-      <text class="meta">{{semester.name}} · 北京时间</text>
-    </view>
+    <text class="page-context">{{semester.name}} · 北京时间</text>
     <view wx:if="{{kind === 'TRAINING'}}" class="segments">
       <button class="segment {{batch ? 'active' : ''}}" data-mode="batch" bindtap="toggleMode" disabled="{{busy}}">批量排期</button>
       <button class="segment {{!batch ? 'active' : ''}}" data-mode="single" bindtap="toggleMode" disabled="{{busy}}">单日训练</button>
@@ -31,16 +37,25 @@
           <text class="label">场次名称</text>
           <input class="control" maxlength="120" data-field="name" value="{{form.name}}" bindinput="changeText" disabled="{{busy}}" />
         </view>
-        <view class="field">
-          <text class="label">集合地点</text>
-          <input class="control" maxlength="120" data-field="location" value="{{form.location}}" bindinput="changeText" disabled="{{busy}}" />
-        </view>
         <view wx:if="{{kind === 'TRAINING'}}" class="field">
           <text class="label">参训范围</text>
           <picker range="{{scopes}}" range-key="label" value="{{form.audience}}" bindchange="changeAudience" disabled="{{busy}}">
             <view class="control picker-value"><text class="grow wrap">{{scopes[form.audience].label}}</text><text class="chevron">›</text></view>
           </picker>
-          <text wx:if="{{scopes[form.audience].groupId}}" class="meta">备赛小组发布特殊训练。</text>
+          <text wx:if="{{scopes[form.audience].groupId && periods.length > 1}}" class="meta">特殊训练</text>
+          <text wx:if="{{scopes[form.audience].groupId && periods.length === 1}}" class="meta accent">请在系统设置中启用特殊训练，再发布备赛小组场次。</text>
+        </view>
+        <view wx:if="{{kind === 'TRAINING' && allowMemberCategory}}" class="field">
+          <text class="label">参训身份与默认安排</text>
+          <view class="segments category-choices">
+            <button wx:for="{{memberCategoryChoices}}" wx:key="value"
+              class="segment {{(form.memberCategory || '') === item.value ? 'active' : ''}}"
+              data-category="{{item.value}}" bindtap="changeMemberCategory" disabled="{{busy}}">{{item.label}}</button>
+          </view>
+        </view>
+        <view class="field">
+          <text class="label">集合地点</text>
+          <input class="control" maxlength="120" data-field="location" value="{{form.location}}" bindinput="changeText" disabled="{{busy}}" />
         </view>
 
         <view wx:if="{{batch}}" class="row row-start">
@@ -96,8 +111,8 @@
       <view wx:if="{{batch}}" class="card">
         <text class="heading">按星期排期</text>
         <checkbox-group class="weekdays" bindchange="chooseWeekdays">
-          <label wx:for="{{planRows}}" wx:key="weekday" class="weekday-choice">
-            <checkbox value="{{item.weekday}}" checked="{{item.selected}}" color="#b7192e" disabled="{{busy}}" /><text>{{item.label}}</text>
+          <label wx:for="{{planRows}}" wx:key="weekday" class="weekday-choice {{item.selected ? 'selected' : ''}}">
+            <checkbox value="{{item.weekday}}" checked="{{item.selected}}" color="var(--flag-accent)" disabled="{{busy}}" /><text>{{item.label}}</text>
           </label>
         </checkbox-group>
         <block wx:for="{{planRows}}" wx:for-item="plan" wx:key="weekday">
@@ -105,7 +120,7 @@
             <view class="row between plan-header">
               <text class="strong">{{plan.label}}</text>
               <picker range="{{periods}}" range-key="label" value="{{plan.periodIndex}}" data-weekday="{{plan.weekday}}" bindchange="changePeriod" disabled="{{busy}}">
-                <view class="plan-period">{{periods[plan.periodIndex].label}} <text class="chevron">›</text></view>
+                <view class="plan-period row"><text>{{periods[plan.periodIndex].label}}</text><text class="chevron">›</text></view>
               </picker>
             </view>
             <view class="row">
@@ -119,17 +134,10 @@
       </view>
 
       <view wx:if="{{kind === 'TASK'}}" class="card">
-        <view class="row between section-top"><text class="heading">出任务名单</text><text class="pill">已选 {{selectedCount}} 人</text></view>
-        <view class="field"><input class="control" value="{{search}}" bindinput="searchMembers" placeholder="搜索姓名、账号或组别" disabled="{{busy}}" /></view>
-        <scroll-view wx:if="{{shownCandidates.length}}" class="candidate-list {{shownCandidates.length > 4 ? 'candidate-list-scroll' : ''}}"
-          scroll-y="{{shownCandidates.length > 4}}">
-          <button wx:for="{{shownCandidates}}" wx:key="id" class="candidate row between {{item.selected ? 'selected' : ''}}"
-            data-id="{{item.id}}" bindtap="chooseCandidate" disabled="{{busy}}" aria-label="{{item.displayName}}{{item.selected ? '，已选' : '，未选'}}">
-            <view class="grow"><text class="strong wrap">{{item.displayName}}</text><text class="meta wrap">{{item.group}}</text></view>
-            <text class="selection-mark">{{item.selected ? '✓' : '＋'}}</text>
-          </button>
-        </scroll-view>
-        <view wx:else class="empty">{{candidates.length ? '没有匹配的队员' : '暂无可选队员'}}</view>
+        <text class="heading">出任务名单</text>
+        <text class="meta section-top">切换筛选会保留已选人员。发布前请核对总人数。</text>
+        <task-member-picker members="{{candidates}}" selected-ids="{{participantIds}}" disabled="{{!!busy}}" bind:selection="chooseParticipants" />
+        <text wx:if="{{participantIds.length > 500}}" class="meta accent">出任务名单最多选择 500 人</text>
         <view class="field task-notes">
           <text class="label">任务说明（选填）</text>
           <textarea class="control textarea" maxlength="1000" data-field="notes" value="{{form.notes}}" bindinput="changeText" disabled="{{busy}}" />
@@ -137,8 +145,10 @@
       </view>
 
       <view wx:if="{{hasPreview}}" id="publication-preview" class="card">
-        <text class="heading">发布预览</text>
-        <text class="detail">可发布 {{createCount}} 场{{skippedCount ? ' · 冲突或重复 ' + skippedCount + ' 场' : ''}}</text>
+        <view class="row between preview-heading">
+          <text class="heading grow">发布预览</text><text class="pill {{createCount ? 'ok' : ''}}">可发布 {{createCount}} 场</text>
+        </view>
+        <text wx:if="{{skippedCount}}" class="meta">冲突或重复 {{skippedCount}} 场</text>
         <view wx:for="{{previewRows}}" wx:key="id" class="plan-row">
           <view class="row between row-start">
             <text class="strong grow">{{item.date}}</text>
@@ -167,7 +177,7 @@
       <block wx:if="{{hasPreview && createCount}}">
         <checkbox-group bindchange="confirm">
           <label class="row publish-confirm">
-            <checkbox value="checked" checked="{{confirmed}}" color="#b7192e" disabled="{{busy}}" />
+            <checkbox value="checked" checked="{{confirmed}}" color="var(--flag-accent)" disabled="{{busy}}" />
             <text>已核对场次、名单和受影响记录</text>
           </label>
         </checkbox-group>

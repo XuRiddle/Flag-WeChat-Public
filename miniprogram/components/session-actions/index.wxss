@@ -1,0 +1,3 @@
+:host { display: block; }
+.action-danger { background: var(--flag-danger-bg); color: var(--flag-danger-ink); border-color: transparent; }
+.erase-confirmation { margin-top: 16rpx; }

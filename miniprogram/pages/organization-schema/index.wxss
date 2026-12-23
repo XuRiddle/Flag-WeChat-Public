@@ -1,7 +1,24 @@
-.department-list { display: flex; flex-direction: column; gap: 10rpx; }
-button.department-option { justify-content: flex-start; text-align: left; }
-button.department-depth-1 { padding-left: 44rpx; }
-button.department-depth-2 { padding-left: 64rpx; }
-button.department-depth-3 { padding-left: 84rpx; }
-button.department-depth-4 { padding-left: 104rpx; }
+.department-list { display: flex; flex-direction: column; }
+button.department-option {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  width: 100%;
+  min-height: 88rpx;
+  max-width: none;
+  margin: 0;
+  padding: 14rpx 18rpx;
+  color: var(--flag-ink);
+  background: transparent;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  line-height: 1.35;
+  text-align: left;
+}
+button.department-selected { background: var(--flag-accent-tint); color: var(--flag-accent-ink); font-weight: 650; }
+button.department-option[disabled] { opacity: .64; }
+button.department-depth-1 { padding-left: 38rpx; }
+button.department-depth-2 { padding-left: 58rpx; }
+button.department-depth-3 { padding-left: 78rpx; }
+button.department-depth-4 { padding-left: 98rpx; }
 .grant-controls { margin-top: 12rpx; }

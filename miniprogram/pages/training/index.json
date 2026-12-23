@@ -1,1 +1,8 @@
-{ "navigationBarTitleText": "日程中心" }
+{
+  "navigationBarTitleText": "日程中心",
+  "usingComponents": {
+    "page-state": "/components/page-state/index",
+    "skin-shell": "/components/skin-shell/index",
+    "module-snowman": "/components/module-snowman/index"
+  }
+}
